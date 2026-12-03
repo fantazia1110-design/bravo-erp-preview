@@ -3,5 +3,5 @@
 3:I[90484,[],"OutletBoundary"]
 4:"$Sreact.suspense"
 :HL["/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","style"]
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"detergents"}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","precedence":"next"}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"MoEsLRTSY5dp22lV19ORv"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"detergents"}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","precedence":"next"}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"U8cMr2YbrzmUBxBgPH69e"}
 5:null
