@@ -5,8 +5,8 @@
 :HL["/bravo-erp-preview/_next/static/css/ae47e61adce48ae2.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/18e70cc96d3f4ce6.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/0a7ea20710965833.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/c2e006f8dea1c554.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/ca0abc843dfb21a7.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/9c7263d4d32c57bc.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/04e115699cadcfc0.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/ac590a0c9586f868.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/d8e75d51c88ab79a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/7001470cb86555a9.css","style"]
@@ -21,4 +21,4 @@
 :HL["/bravo-erp-preview/_next/static/css/6a1667531d12ecdd.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"formulas","param":null,"prefetchHints":0,"slots":{"children":{"name":"qualities","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"yfJ4mSlyqw00xodWr0WZZ"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"formulas","param":null,"prefetchHints":0,"slots":{"children":{"name":"qualities","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"5E6kU7qfRaMXsRGq5IgYK"}
