@@ -39,6 +39,9 @@ if(D[res]&&parts.length<=2){
  if(m==='DELETE'){D[res]=D[res].filter(function(r){return r.id!==parts[1]});return Promise.resolve(J({success:true}))}
 }
 if(path==='reports/summary')return Promise.resolve(J({success:true,data:{stats:{totalSales:184500,totalCost:112300,grossProfit:72200,profitMargin:39.1,totalInvoices:42,totalCustomers:12,totalExpenses:9800,totalUnitsSold:1260},salesData:['يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'].map(function(mn,i){return {month:mn,sales:20000+i*6500,cost:12000+i*3800}}),topProducts:NAMES_P.slice(0,5).map(function(n,i){return {name:{ar:n},quantity:300-i*40,revenue:42000-i*6500}}),recentExpenses:D.expenses.slice(0,6).map(function(x){return {id:x.id,amount:x.amount,description:x.description,date:x.expenseDate}})}}));
+if(path.indexOf('pos/shifts')===0&&m==='GET')return Promise.resolve(J({success:true,data:{shift:null,stats:null,history:[]}}));
+if(path.indexOf('pos/system-customer')===0)return Promise.resolve(J({success:true,data:{id:'cash-1',code:'CASH',name:{ar:'عميل نقدي'},phone:null}}));
+if(path.indexOf('pos/held')===0&&m==='GET')return Promise.resolve(J({success:true,data:[]}));
 if(m!=='GET')return Promise.resolve(J({ok:true,success:true}));
 if(res==='settings')return Promise.resolve(J({ok:true,values:{}}));
 return Promise.resolve(J({ok:true,success:true,values:{},data:[],items:[],results:[],rows:[],total:0}))}
