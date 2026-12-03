@@ -18,6 +18,6 @@
 :HL["/bravo-erp-preview/_next/static/css/ce6c8fe544d06dbf.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c29d16f29ba7b4a1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/37e6cd8f243765d6.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/95797496d9c7df1d.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/6a1667531d12ecdd.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"expenses","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"x6Ql3mD3AXNLY9EbAQgxz"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"expenses","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"yfJ4mSlyqw00xodWr0WZZ"}
