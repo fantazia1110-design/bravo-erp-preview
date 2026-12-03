@@ -1,1 +1,0 @@
-self.__SSG_MANIFEST=new Set(["\u002Fcosmetics\u002Freports\u002F[...type]","\u002Fdetergents\u002Freports\u002F[...type]","\u002Fperfumes\u002Freports\u002F[...type]"]);self.__SSG_MANIFEST_CB&&self.__SSG_MANIFEST_CB()
