@@ -3,7 +3,7 @@
 3:I[36352,["1674","static/chunks/1674-adca1a21a64925d4.js","2752","static/chunks/2752-ca54a5159f989793.js","8529","static/chunks/8529-5b7275c1d105f208.js","8364","static/chunks/8364-ba5c74ce70b2fe84.js","872","static/chunks/872-a28e3afb610e1af6.js","1688","static/chunks/1688-57fb06c57c11539a.js","913","static/chunks/913-cd3212a5c0056d3b.js","2494","static/chunks/2494-573162eab58d6248.js","1068","static/chunks/1068-31f7049c191a383f.js","816","static/chunks/app/cosmetics/books/page-7ea191c000b5da48.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ZmsEfrjF0IIt1cnzoYIFo"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"uWUhuV_5nZ3oo1PgCn5Ts"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
