@@ -1,6 +1,6 @@
 :HL["/bravo-erp-preview/_next/static/css/d5f95db39f2ac7e7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c888d60bba9c86ca.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/839c6c58ae2f6fe7.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/557596a0021c1b0e.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/7572ac1a27692254.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/123dbd94e371e20a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f5837206a1b81a30.css","style"]
@@ -23,4 +23,4 @@
 :HL["/bravo-erp-preview/_next/static/css/da4c67578c623420.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/10f0216138573e49.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"perfumes","param":null,"prefetchHints":0,"slots":{"children":{"name":"products","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000191","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"trP8gg-8Nop_GU87yc2wc"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"perfumes","param":null,"prefetchHints":0,"slots":{"children":{"name":"products","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000191","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"3h22Xv7HNVb7aFmxgk1iG"}
