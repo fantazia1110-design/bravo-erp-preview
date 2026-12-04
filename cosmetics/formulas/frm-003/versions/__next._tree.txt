@@ -1,7 +1,7 @@
 :HL["/bravo-erp-preview/_next/static/css/d5f95db39f2ac7e7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c888d60bba9c86ca.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/3eccd1301cd75437.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/11778a1ea07bc061.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/7572ac1a27692254.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/123dbd94e371e20a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f5837206a1b81a30.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/4ee09aec017bde93.css","style"]
@@ -13,7 +13,7 @@
 :HL["/bravo-erp-preview/_next/static/css/578fb4ffff1cfa0e.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/04c761d05ab3b570.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/4f3d3d593491a30b.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/9688a51ef5e65138.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/e5a0ef0b6f96a076.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/e601a01ebcf99ec1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c32d65442e2811f6.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/1f836d44437c7c08.css","style"]
@@ -23,4 +23,4 @@
 :HL["/bravo-erp-preview/_next/static/css/3a25cdf15fe57cbe.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/92b828b0b6dddf4f.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"formulas","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"frm-003","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"versions","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"MybMror5C0qFrySohM6Zm"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"formulas","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"frm-003","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"versions","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"wXwbT6Xw6Q6So_ahATjMa"}
