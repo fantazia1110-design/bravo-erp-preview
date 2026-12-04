@@ -91,7 +91,7 @@ if(path.indexOf('pos/held')===0&&m==='GET')return Promise.resolve(J({success:tru
 if(res==='settings'&&(m==='PUT'||m==='POST')){var sb={};try{sb=JSON.parse(o.body)}catch(e){}
   if(sb.key==='accounting_mode'){ACCMODE=(sb.value==='full'?'full':'simple');try{localStorage.setItem('bravo_demo_accounting_mode',ACCMODE)}catch(e){}}
   return Promise.resolve(J({ok:true,success:true,values:{accounting_mode:ACCMODE}}));}
-if(m!=='GET'&&!(m==='POST'&&path.indexOf('accounting/journal')===0))return Promise.resolve(J({ok:true,success:true}));
+if(m!=='GET'&&!(m==='POST'&&(path.indexOf('accounting/journal')===0||path.indexOf('accounting/opening')===0)))return Promise.resolve(J({ok:true,success:true}));
 /* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
 if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
 if(res==='settings'){var k=(new URL(p,location.origin)).searchParams.get('key');var vv={};if(k==='accounting_mode')vv.accounting_mode=ACCMODE;return Promise.resolve(J({ok:true,values:vv}));}
@@ -191,11 +191,22 @@ if(path.indexOf('accounting/')===0){
     var arb2=accBal('1200',TODAY),apb2=accBal('2100',TODAY);
     if(m==='POST'){
       var ob={};try{ob=JSON.parse(o.body)}catch(e){}
-      var od=0,oc=0;((ob&&ob.lines)||[]).forEach(function(l){od+=Number(l.debit||0);oc+=Number(l.credit||0)});
-      if(((ob&&ob.lines)||[]).length<2||Math.abs(od-oc)>0.005)return Promise.resolve(J({success:false,error:'الأرصدة الافتتاحية لازم تكون متوازنة: مدين '+od.toFixed(2)+' ودائن '+oc.toFixed(2)},400));
-      return Promise.resolve(J({success:true,data:{entryId:'demo-je-open',entryNumber:'JE-2026-000009',totalDebit:od.toFixed(2),totalCredit:oc.toFixed(2)},message:'تم ترحيل الأرصدة الافتتاحية'}));
+      var cv=function(x){var n=Number(x||0);return isFinite(n)&&n>0?r2(n):0};
+      var ocash=cv(ob.cash),obank=cv(ob.bank),owallet=cv(ob.wallet);
+      var oinv=ob.includeInventory?r2(accBal('1310',TODAY)+accBal('1320',TODAY)+accBal('1330',TODAY)):0;
+      var odr=r2(ocash+obank+owallet+oinv);
+      if(odr<=0)return Promise.resolve(J({success:false,error:'مفيش أرصدة تدخل في القيد الافتتاحي — اكتب مبلغ في الصندوق أو البنك أو المحفظة'},400));
+      var ols=[];
+      if(ocash>0)ols.push(['1110',ocash,0]);
+      if(obank>0)ols.push(['1120',obank,0]);
+      if(owallet>0)ols.push(['1130',owallet,0]);
+      if(oinv>0)ols.push(['1310',oinv,0]);
+      ols.push(['3900',0,odr]);
+      var one=mk(LD.length+1,TODAY,'أرصدة افتتاحية','opening',ols);LD.unshift(one);
+      window.__demoOpeningPosted=one.entryNumber;
+      return Promise.resolve(J({success:true,data:{entryId:one.id,entryNumber:one.entryNumber,totalDebit:odr.toFixed(2),totalCredit:odr.toFixed(2)},message:'تم ترحيل الأرصدة الافتتاحية'}));
     }
-    return Promise.resolve(J({success:true,data:{ar:{total:arb2.toFixed(2),rows:[{id:'c1',name:'شركة النور للتجارة',balance:arb2.toFixed(2),inGl:arb2.toFixed(2),opening:arb2.toFixed(2)}]},ap:{total:apb2.toFixed(2),rows:[{id:'s1',name:'مورد الخامات',balance:apb2.toFixed(2),inGl:apb2.toFixed(2),opening:apb2.toFixed(2)}]},inventory:{products:accBal('1310',TODAY).toFixed(2),raw:accBal('1320',TODAY).toFixed(2),packaging:accBal('1330',TODAY).toFixed(2),total:r2(accBal('1310',TODAY)+accBal('1320',TODAY)+accBal('1330',TODAY)).toFixed(2)},alreadyPosted:null}}));
+    return Promise.resolve(J({success:true,data:{ar:{total:arb2.toFixed(2),rows:[{id:'c1',name:'شركة النور للتجارة',balance:arb2.toFixed(2),inGl:arb2.toFixed(2),opening:arb2.toFixed(2)}]},ap:{total:apb2.toFixed(2),rows:[{id:'s1',name:'مورد الخامات',balance:apb2.toFixed(2),inGl:apb2.toFixed(2),opening:apb2.toFixed(2)}]},inventory:{products:accBal('1310',TODAY).toFixed(2),raw:accBal('1320',TODAY).toFixed(2),packaging:accBal('1330',TODAY).toFixed(2),total:r2(accBal('1310',TODAY)+accBal('1320',TODAY)+accBal('1330',TODAY)).toFixed(2)},alreadyPosted:window.__demoOpeningPosted||null}}));
   }
   if(path.indexOf('accounting/accounts')===0){
     var casOf=url.searchParams.get('asOf')||TODAY;var M={},RT=[];
