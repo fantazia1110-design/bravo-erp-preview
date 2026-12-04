@@ -90,6 +90,26 @@ if(m!=='GET')return Promise.resolve(J({ok:true,success:true}));
 /* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
 if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
 if(res==='settings'){var k=(new URL(p,location.origin)).searchParams.get('key');var vv={};if(k==='accounting_mode')vv.accounting_mode=ACCMODE;return Promise.resolve(J({ok:true,values:vv}));}
+if(path.indexOf('accounting/journal')===0){
+  var JID='demo-je-1';
+  if(url.searchParams.get('id'))return Promise.resolve(J({success:true,data:{entry:{id:JID,entryNumber:'JE-2026-000001',entryDate:new Date().toISOString(),description:'فاتورة بيع',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00'},lines:[{id:'l1',lineNo:1,debit:'1140.00',credit:'0.00',description:'فاتورة بيع',accountCode:'1200',accountName:{ar:'العملاء'}},{id:'l2',lineNo:2,debit:'0.00',credit:'1000.00',description:'فاتورة بيع',accountCode:'4100',accountName:{ar:'المبيعات'}},{id:'l3',lineNo:3,debit:'0.00',credit:'140.00',description:'ضريبة',accountCode:'2200',accountName:{ar:'ضريبة مبيعات مستحقة'}},{id:'l4',lineNo:4,debit:'600.00',credit:'0.00',description:'تكلفة',accountCode:'5100',accountName:{ar:'تكلفة البضاعة المباعة'}},{id:'l5',lineNo:5,debit:'0.00',credit:'600.00',description:'مخزون',accountCode:'1310',accountName:{ar:'مخزون منتجات تامة'}}]}}));
+  var d=new Date();
+  return Promise.resolve(J({success:true,data:[
+    {id:JID,entryNumber:'JE-2026-000001',entryDate:d.toISOString(),description:'فاتورة بيع FRM-9101',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00',lines:5},
+    {id:'demo-je-2',entryNumber:'JE-2026-000002',entryDate:d.toISOString(),description:'دفعة فاتورة FRM-9101',sourceType:'invoice_payment',status:'posted',totalDebit:'400.00',totalCredit:'400.00',lines:2},
+    {id:'demo-je-3',entryNumber:'JE-2026-000003',entryDate:d.toISOString(),description:'استلام مشتريات GRN-2044',sourceType:'goods_receipt',status:'posted',totalDebit:'2500.00',totalCredit:'2500.00',lines:2},
+    {id:'demo-je-4',entryNumber:'JE-2026-000004',entryDate:d.toISOString(),description:'مصروف كهرباء',sourceType:'expense',status:'posted',totalDebit:'350.00',totalCredit:'350.00',lines:2}
+  ]}));
+}
+if(path.indexOf('accounting/ledger')===0){
+  var acc=url.searchParams.get('account')||'ar_customers';
+  var nm={ar_customers:'العملاء',ap_suppliers:'الموردون',cash:'الصندوق',bank:'البنك',wallet:'المحافظ الإلكترونية',sales:'المبيعات',cogs:'تكلفة البضاعة المباعة',tax_payable:'ضريبة مبيعات مستحقة'}[acc]||'حساب';
+  var cd={ar_customers:'1200',ap_suppliers:'2100',cash:'1110',bank:'1120',wallet:'1130',sales:'4100',cogs:'5100',tax_payable:'2200'}[acc]||'—';
+  var nb=(acc==='ap_suppliers'||acc==='sales'||acc==='tax_payable')?'credit':'debit';
+  var rows=[{entryDate:new Date().toISOString(),entryNumber:'JE-2026-000001',description:'فاتورة بيع FRM-9101',debit:nb==='debit'?'1140.00':'0.00',credit:nb==='debit'?'0.00':'1140.00',status:'posted'}];
+  if(acc==='ar_customers')rows.push({entryDate:new Date().toISOString(),entryNumber:'JE-2026-000002',description:'دفعة فاتورة FRM-9101',debit:'0.00',credit:'400.00',status:'posted'});
+  return Promise.resolve(J({success:true,data:{account:{code:cd,name:{ar:nm},normalBalance:nb},opening:{d:'0',c:'0'},rows:rows}}));
+}
 if(path.indexOf('accounting/accounts')===0){
   var ASEED=[['1000','الأصول','asset','debit',null,null,false],['1100','النقدية والبنوك','asset','debit','1000',null,false],['1110','الصندوق','asset','debit','1100','cash',true],['1120','البنك','asset','debit','1100','bank',true],['1130','المحافظ الإلكترونية','asset','debit','1100','wallet',true],['1200','العملاء','asset','debit','1000','ar_customers',true],['1300','المخزون','asset','debit','1000',null,false],['1310','مخزون منتجات تامة','asset','debit','1300','inv_product',true],['1320','مخزون خامات','asset','debit','1300','inv_raw',true],['1330','مخزون عبوات','asset','debit','1300','inv_packaging',true],['2000','الخصوم','liability','credit',null,null,false],['2100','الموردون','liability','credit','2000','ap_suppliers',true],['2200','ضريبة مبيعات مستحقة','liability','credit','2000','tax_payable',true],['3000','حقوق الملكية','equity','credit',null,null,false],['3100','رأس المال','equity','credit','3000','capital',true],['3900','أرصدة افتتاحية','equity','credit','3000','opening_equity',true],['4000','الإيرادات','revenue','credit',null,null,false],['4100','المبيعات','revenue','credit','4000','sales',true],['4200','مردودات المبيعات','revenue','debit','4000','sales_returns',true],['5000','التكاليف والمصروفات','expense','debit',null,null,false],['5100','تكلفة البضاعة المباعة','expense','debit','5000','cogs',true],['5200','مصروفات التشغيل','expense','debit','5000',null,false],['5290','مصروفات متنوعة','expense','debit','5200','expense_misc',true]];
   var M={},RT=[];ASEED.forEach(function(r){M[r[0]]={id:r[0],code:r[0],name:r[1],type:r[2],normalBalance:r[3],isPostable:r[6],isSystem:true,systemKey:r[5],balance:r[5]==='ar_customers'?ACCBAL.ar:r[5]==='ap_suppliers'?ACCBAL.ap:0,children:[]}});
