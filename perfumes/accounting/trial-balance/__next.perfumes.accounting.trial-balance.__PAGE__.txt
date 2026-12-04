@@ -3,7 +3,7 @@
 3:I[31760,["8500","static/chunks/8500-f62a38ff68ab7f42.js","7645","static/chunks/7645-7e283b06c9156698.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-710ad5e2307b7e18.js","1765","static/chunks/1765-31eabc8637fdeefb.js","9410","static/chunks/9410-63ce1d4906296b35.js","9167","static/chunks/9167-41c0b671b14e3a4d.js","4616","static/chunks/app/perfumes/accounting/trial-balance/page-facb4b68033d6e05.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"TBKsUcInUrP9-pEEdJGUv"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"B2Rkfd8Bcr84mTwJ-HXC1"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
