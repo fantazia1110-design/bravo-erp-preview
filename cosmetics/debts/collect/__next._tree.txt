@@ -22,4 +22,4 @@
 :HL["/bravo-erp-preview/_next/static/css/0f51ed14edbb18f4.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/3a25cdf15fe57cbe.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"debts","param":null,"prefetchHints":0,"slots":{"children":{"name":"collect","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"98kzIco2IkDnoWjxfhPUr"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"debts","param":null,"prefetchHints":0,"slots":{"children":{"name":"collect","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"NIRqFrvK_DsW8jnOTa-qs"}
