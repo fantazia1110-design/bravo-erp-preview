@@ -1,5 +1,5 @@
-:HL["/bravo-erp-preview/_next/static/css/b7842b3185d60d83.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/8f858e4e84d1dce9.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/c02ab736d27b4aab.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/c80329ccf72e8015.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/870f6e5de83c9bad.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/470da29205a0048d.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/a488919321e0ba70.css","style"]
@@ -8,12 +8,12 @@
 :HL["/bravo-erp-preview/_next/static/css/2e5a7da9193d6480.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/48f207c1743d4f17.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/34b08872bc60ef9e.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/3386db65db5a4fc0.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/4b15dee9d545e0af.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/eb1e94c52551295b.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/0720760d0631a65d.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/b59bf6b3257610c8.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/58ddb84281cad722.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/7a5295db95290914.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/bffd2d39867153f1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f3aa6c1299d1897f.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/5cf5047ed400ae59.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/7f10a5f5d3987d84.css","style"]
@@ -22,4 +22,4 @@
 :HL["/bravo-erp-preview/_next/static/css/ea4155db7b1ff69d.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/9d13d3f315cce49c.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"products","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000053","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"edit","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"EPXohWwQi73BUEE1RLheQ"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"products","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000053","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"edit","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"qfKy9UiuFSsmzxb2L0cAR"}
