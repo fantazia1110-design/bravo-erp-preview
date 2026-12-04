@@ -3,7 +3,7 @@
 3:I[60021,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","3336","static/chunks/3336-8ace2cc9e2be38ae.js","1280","static/chunks/1280-ab9036e7a91f092b.js","8041","static/chunks/app/accounting/aging/page-14df059030d01265.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"DdHKYAla0fBX8mcSws861"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"OmQ99H64n2bpUg7o9VyyD"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
