@@ -4,5 +4,5 @@
 4:I[90484,[],"OutletBoundary"]
 5:"$Sreact.suspense"
 :HL["/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","style"]
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"id":"frm-003","children":["$","$L3",null,{"editId":"frm-003"}]}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","precedence":"next"}]],["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"jRPvwj1rVSf6LKuG1P6s9"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"id":"frm-003","children":["$","$L3",null,{"editId":"frm-003"}]}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","precedence":"next"}]],["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"uGh6wE-zVOEjbfN7vun-V"}
 6:null
