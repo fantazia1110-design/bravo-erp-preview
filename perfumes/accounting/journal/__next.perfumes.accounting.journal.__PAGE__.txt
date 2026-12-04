@@ -1,9 +1,9 @@
 1:"$Sreact.fragment"
 2:I[61304,[],"ClientPageRoot"]
-3:I[42322,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8939","static/chunks/8939-22afeb74b2cfbef8.js","3771","static/chunks/3771-27aad5b6a195d620.js","2898","static/chunks/app/perfumes/accounting/journal/page-5e9b32e1d252ab1e.js"],"default"]
+3:I[42322,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","2688","static/chunks/2688-f092134fccee2cdb.js","5169","static/chunks/5169-ecd3ca56c5399e6f.js","2898","static/chunks/app/perfumes/accounting/journal/page-7311a47ac125b3d0.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"Jum2ezYWlzMcavw1na59b"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"u5kuw-7yxbIgBdV__92bk"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null

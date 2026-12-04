@@ -128,6 +128,7 @@ if(path.indexOf('accounting/balance-sheet')===0){
   return Promise.resolve(J({success:true,data:{asOf:new Date().toISOString().slice(0,10),assets:'2690.00',liabilities:'2640.00',equity:'0.00',profit:'50.00',totalRight:'2690.00',balanced:true}}));
 }
 if(path.indexOf('accounting/aging')===0){
+  if(url.searchParams.get('party')==='supplier')return Promise.resolve(J({success:true,data:{estimated:true,rows:[{id:'s1',name:'مورد الخامات',b0_30:'4000.00',b31_60:'1500.00',b61_90:'620.00',b90p:'0.00',total:'6120.00'},{id:'s2',name:'شركة العبوات',b0_30:'900.00',b31_60:'0.00',b61_90:'0.00',b90p:'0.00',total:'900.00'}]}}));
   return Promise.resolve(J({success:true,data:{rows:[{id:'c1',name:{ar:'شركة النور للتجارة'},b0_30:'400.00',b31_60:'200.00',b61_90:'0.00',b90p:'0.00',total:'600.00'},{id:'c2',name:{ar:'مؤسسة الأمل'},b0_30:'140.00',b31_60:'0.00',b61_90:'0.00',b90p:'0.00',total:'140.00'}]}}));
 }
 if(path.indexOf('accounting/opening')===0){
