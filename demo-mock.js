@@ -53,11 +53,33 @@ window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||'';var p=u.re
 if(p.indexOf('/api/')>-1){var m=((o&&o.method)||'GET').toUpperCase();var url=new URL(p,location.origin);var path=url.pathname.replace(/^.*\/api\//,'').replace(/\/$/,'');var parts=path.split('/');var res=parts[0];
 if(path.indexOf('auth/can')===0)return Promise.resolve(J({allowed:true,status:200}));
 if(path.indexOf('auth/')===0)return Promise.resolve(J({user:{id:1,name:'معاينة',role:'admin'},authenticated:true,allowed:true}));
+/* DEMO-POS: وردية الكاشير حيّة داخل الجلسة (فتح/إغلاق/إحصائيات) */
+var POSSHIFT=null,POSHIST=[];
+function posStats(){return POSSHIFT?{salesTotal:POSSHIFT.salesTotal,invoicesCount:POSSHIFT.invoicesCount,expectedCash:(Number(POSSHIFT.openingCash)||0)+POSSHIFT.cashSales,creditTotal:POSSHIFT.creditTotal,returnsTotal:0}:null}
+if(path.indexOf('pos/shifts')===0){
+  if(m==='GET')return Promise.resolve(J({success:true,data:{shift:POSSHIFT,stats:posStats(),history:POSHIST}}));
+  var pb={};try{pb=JSON.parse(o.body)}catch(e){}
+  if(pb.action==='open'){POSSHIFT={id:'shift-demo-1',section:pb.section||null,openingCash:String(pb.openingCash||0),cashSales:0,creditTotal:0,salesTotal:0,invoicesCount:0,openedAt:new Date().toISOString(),status:'open',notes:pb.notes||''};return Promise.resolve(J({success:true,data:{shift:POSSHIFT,stats:posStats()}}))}
+  if(pb.action==='close'){var cc=Number(pb.countedCash||0);var exp=(POSSHIFT?Number(POSSHIFT.openingCash)||0:0)+(POSSHIFT?POSSHIFT.cashSales:0);var cl={id:POSSHIFT?POSSHIFT.id:'shift-demo-1',openingCash:String(POSSHIFT?POSSHIFT.openingCash:0),countedCash:String(cc),expectedCash:String(exp),difference:String(cc-exp),closedAt:new Date().toISOString(),openedAt:POSSHIFT?POSSHIFT.openedAt:new Date().toISOString(),status:'closed'};POSHIST.unshift(cl);POSSHIFT=null;return Promise.resolve(J({success:true,data:{shift:cl,stats:posStats()}}))}
+  return Promise.resolve(J({success:true,data:{shift:POSSHIFT,stats:posStats(),history:POSHIST}}))
+}
+/* DEMO-PROD-ACTION: بدء/إكمال دفعة تصنيع بيغيّر الحالة فعلاً في المعاينة */
+if(res==='production-batches'&&parts.length===2&&(m==='PUT'||m==='PATCH')){
+  var pba={};try{pba=JSON.parse(o.body)}catch(e){}
+  var pix=D['production-batches'].findIndex(function(r){return r.id===parts[1]});
+  var prec=pix>-1?D['production-batches'][pix]:null;
+  if(prec){
+    if(pba.action==='start'){prec.status='in_progress';prec.actualStartDate=iso(0)}
+    else if(pba.action==='complete'){prec.status='completed';prec.actualQuantity=prec.plannedQuantity;prec.actualEndDate=iso(0)}
+    else Object.assign(prec,pba);
+  }
+  return Promise.resolve(J({success:true,data:prec||pba,message:pba.action==='start'?'تم بدء التصنيع وحجز المواد':pba.action==='complete'?'تم إكمال الدفعة واستهلاك المواد':'تم الحفظ'}));
+}
 if(D[res]&&parts.length<=2){
  if(m==='GET'){if(parts.length===2){var f=D[res].filter(function(r){return r.id===parts[1]})[0];return Promise.resolve(f?J({success:true,data:f}):J({success:false,error:'غير موجود'},404))}
   if(res==='units'||res==='categories'||res==='warehouses'||res==='currencies')return Promise.resolve(J({success:true,data:D[res].filter(function(r){var sc=url.searchParams.get('section');return !sc||!r.section||r.section===sc})}));
   return Promise.resolve(J(page(D[res],url.searchParams)))}
- if(m==='POST'){var b={};try{b=JSON.parse(o.body)}catch(e){}b.id=uid();b.createdAt=iso(0);D[res].unshift(b);return Promise.resolve(J({success:true,data:b}))}
+ if(m==='POST'){var b={};try{b=JSON.parse(o.body)}catch(e){}b.id=uid();b.createdAt=iso(0);D[res].unshift(b);if(res==='invoices'&&POSSHIFT){var tv=Number(b.total||0);POSSHIFT.invoicesCount++;POSSHIFT.salesTotal+=tv;if((b.paymentMethod||'cash')==='cash')POSSHIFT.cashSales+=tv;else POSSHIFT.creditTotal+=tv}return Promise.resolve(J({success:true,data:b}))}
  if(m==='PUT'||m==='PATCH'){var b2={};try{b2=JSON.parse(o.body)}catch(e){}var ix=D[res].findIndex(function(r){return r.id===parts[1]});if(ix>-1)Object.assign(D[res][ix],b2);return Promise.resolve(J({success:true,data:D[res][ix]||b2}))}
  if(m==='DELETE'){D[res]=D[res].filter(function(r){return r.id!==parts[1]});return Promise.resolve(J({success:true}))}
 }
