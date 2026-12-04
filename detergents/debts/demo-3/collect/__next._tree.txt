@@ -13,13 +13,14 @@
 :HL["/bravo-erp-preview/_next/static/css/578fb4ffff1cfa0e.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/04c761d05ab3b570.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/4f3d3d593491a30b.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/e5a0ef0b6f96a076.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/edcf8b41fbef088b.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/e601a01ebcf99ec1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c32d65442e2811f6.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/1f836d44437c7c08.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/6f7b3bc39b566aa1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/3d41d7c5121dba37.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/0f51ed14edbb18f4.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/3a25cdf15fe57cbe.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/da4c67578c623420.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/10f0216138573e49.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"detergents","param":null,"prefetchHints":0,"slots":{"children":{"name":"debts","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"demo-3","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"collect","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"mnZT-cJaLg_V5I9rdV8Nu"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"detergents","param":null,"prefetchHints":0,"slots":{"children":{"name":"debts","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"demo-3","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"collect","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"trP8gg-8Nop_GU87yc2wc"}
