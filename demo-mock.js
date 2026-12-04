@@ -53,7 +53,7 @@ window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||'';var p=u.re
 if(p.indexOf('/api/')>-1){var m=((o&&o.method)||'GET').toUpperCase();var url=new URL(p,location.origin);var path=url.pathname.replace(/^.*\/api\//,'').replace(/\/$/,'');var parts=path.split('/');var res=parts[0];
 if(path==='auth/csrf')return Promise.resolve(J({success:true,data:{csrfToken:'demo-csrf-token'}}));
 if(path.indexOf('auth/can')===0)return Promise.resolve(J({allowed:true,status:200}));
-if(path.indexOf('auth/')===0)return Promise.resolve(J({user:{id:1,name:'معاينة',role:'admin'},authenticated:true,allowed:true}));
+if(path.indexOf('auth/')===0)return Promise.resolve(J({user:{id:1,name:'معاينة',role:(function(){try{return new URLSearchParams(location.search).get('demoRole')||sessionStorage.getItem('bravo_demo_role')||'admin'}catch(e){return 'admin'}})()},authenticated:true,allowed:true}));
 /* DEMO-POS: وردية الكاشير حيّة داخل الجلسة (فتح/إغلاق/إحصائيات) */
 function posStats(){return POSSHIFT?{salesTotal:POSSHIFT.salesTotal,invoicesCount:POSSHIFT.invoicesCount,expectedCash:(Number(POSSHIFT.openingCash)||0)+POSSHIFT.cashSales,creditTotal:POSSHIFT.creditTotal,returnsTotal:0}:null}
 if(path.indexOf('pos/shifts')===0){
