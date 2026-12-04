@@ -91,6 +91,13 @@ if(m!=='GET')return Promise.resolve(J({ok:true,success:true}));
 if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
 if(res==='settings'){var k=(new URL(p,location.origin)).searchParams.get('key');var vv={};if(k==='accounting_mode')vv.accounting_mode=ACCMODE;return Promise.resolve(J({ok:true,values:vv}));}
 if(path.indexOf('accounting/journal')===0){
+  if(m==='POST'){
+    var mb={};try{mb=JSON.parse(o.body)}catch(e){}
+    var md=(mb.lines||[]).reduce(function(s,l){return s+Number(l.debit||0)},0);
+    var mc=(mb.lines||[]).reduce(function(s,l){return s+Number(l.credit||0)},0);
+    if(Math.abs(md-mc)>0.005)return Promise.resolve(J({success:false,error:'القيد غير متوازن: مدين '+md.toFixed(2)+' ودائن '+mc.toFixed(2)},400));
+    return Promise.resolve(J({success:true,data:{entryId:'demo-je-manual',entryNumber:'JE-2026-000005'},message:'تم حفظ القيد'}));
+  }
   var JID='demo-je-1';
   if(url.searchParams.get('id'))return Promise.resolve(J({success:true,data:{entry:{id:JID,entryNumber:'JE-2026-000001',entryDate:new Date().toISOString(),description:'فاتورة بيع',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00'},lines:[{id:'l1',lineNo:1,debit:'1140.00',credit:'0.00',description:'فاتورة بيع',accountCode:'1200',accountName:{ar:'العملاء'}},{id:'l2',lineNo:2,debit:'0.00',credit:'1000.00',description:'فاتورة بيع',accountCode:'4100',accountName:{ar:'المبيعات'}},{id:'l3',lineNo:3,debit:'0.00',credit:'140.00',description:'ضريبة',accountCode:'2200',accountName:{ar:'ضريبة مبيعات مستحقة'}},{id:'l4',lineNo:4,debit:'600.00',credit:'0.00',description:'تكلفة',accountCode:'5100',accountName:{ar:'تكلفة البضاعة المباعة'}},{id:'l5',lineNo:5,debit:'0.00',credit:'600.00',description:'مخزون',accountCode:'1310',accountName:{ar:'مخزون منتجات تامة'}}]}}));
   var d=new Date();
@@ -122,6 +129,10 @@ if(path.indexOf('accounting/balance-sheet')===0){
 }
 if(path.indexOf('accounting/aging')===0){
   return Promise.resolve(J({success:true,data:{rows:[{id:'c1',name:{ar:'شركة النور للتجارة'},b0_30:'400.00',b31_60:'200.00',b61_90:'0.00',b90p:'0.00',total:'600.00'},{id:'c2',name:{ar:'مؤسسة الأمل'},b0_30:'140.00',b31_60:'0.00',b61_90:'0.00',b90p:'0.00',total:'140.00'}]}}));
+}
+if(path.indexOf('accounting/opening')===0){
+  if(m==='POST')return Promise.resolve(J({success:true,data:{entryId:'demo-je-open',entryNumber:'JE-2026-000009',totalDebit:'35370.00',totalCredit:'35370.00'},message:'تم ترحيل الأرصدة الافتتاحية'}));
+  return Promise.resolve(J({success:true,data:{ar:{total:Number(ACCBAL.ar).toFixed(2),rows:[{id:'c1',name:'شركة النور للتجارة',balance:Number(ACCBAL.ar).toFixed(2),inGl:'0.00',opening:Number(ACCBAL.ar).toFixed(2)}]},ap:{total:Number(ACCBAL.ap).toFixed(2),rows:[{id:'s1',name:'مورد الخامات',balance:Number(ACCBAL.ap).toFixed(2),inGl:'0.00',opening:Number(ACCBAL.ap).toFixed(2)}]},inventory:{products:'12000.00',raw:'8000.00',packaging:'3000.00',total:'23000.00'},alreadyPosted:null}}));
 }
 if(path.indexOf('accounting/accounts')===0){
   var ASEED=[['1000','الأصول','asset','debit',null,null,false],['1100','النقدية والبنوك','asset','debit','1000',null,false],['1110','الصندوق','asset','debit','1100','cash',true],['1120','البنك','asset','debit','1100','bank',true],['1130','المحافظ الإلكترونية','asset','debit','1100','wallet',true],['1200','العملاء','asset','debit','1000','ar_customers',true],['1300','المخزون','asset','debit','1000',null,false],['1310','مخزون منتجات تامة','asset','debit','1300','inv_product',true],['1320','مخزون خامات','asset','debit','1300','inv_raw',true],['1330','مخزون عبوات','asset','debit','1300','inv_packaging',true],['2000','الخصوم','liability','credit',null,null,false],['2100','الموردون','liability','credit','2000','ap_suppliers',true],['2200','ضريبة مبيعات مستحقة','liability','credit','2000','tax_payable',true],['3000','حقوق الملكية','equity','credit',null,null,false],['3100','رأس المال','equity','credit','3000','capital',true],['3900','أرصدة افتتاحية','equity','credit','3000','opening_equity',true],['4000','الإيرادات','revenue','credit',null,null,false],['4100','المبيعات','revenue','credit','4000','sales',true],['4200','مردودات المبيعات','revenue','debit','4000','sales_returns',true],['5000','التكاليف والمصروفات','expense','debit',null,null,false],['5100','تكلفة البضاعة المباعة','expense','debit','5000','cogs',true],['5200','مصروفات التشغيل','expense','debit','5000',null,false],['5290','مصروفات متنوعة','expense','debit','5200','expense_misc',true]];
