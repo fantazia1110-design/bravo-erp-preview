@@ -78,7 +78,7 @@ if(D[res]&&parts.length<=2){
  if(m==='GET'){if(parts.length===2){var f=D[res].filter(function(r){return r.id===parts[1]})[0];return Promise.resolve(f?J({success:true,data:f}):J({success:false,error:'غير موجود'},404))}
   if(res==='units'||res==='categories'||res==='warehouses'||res==='currencies')return Promise.resolve(J({success:true,data:D[res].filter(function(r){var sc=url.searchParams.get('section');return !sc||!r.section||r.section===sc})}));
   return Promise.resolve(J(page(D[res],url.searchParams)))}
- if(m==='POST'){var b={};try{b=JSON.parse(o.body)}catch(e){}b.id=uid();b.createdAt=iso(0);D[res].unshift(b);if(res==='invoices'&&POSSHIFT){var tv=Number(b.total||0);POSSHIFT.invoicesCount++;POSSHIFT.salesTotal+=tv;if((b.paymentMethod||'cash')==='cash')POSSHIFT.cashSales+=tv;else POSSHIFT.creditTotal+=tv}return Promise.resolve(J({success:true,data:b}))}
+ if(m==='POST'){var b={};try{b=JSON.parse(o.body)}catch(e){}b.id=uid();b.createdAt=iso(0);if(res==='invoices'){b.invoiceNumber=b.invoiceNumber||('INV-'+String(b.section||'cosmetics').slice(0,1).toUpperCase()+(2001+D.invoices.length));b.status=b.status||'paid'}D[res].unshift(b);if(res==='invoices'&&POSSHIFT){var tv=Number(b.total||0);POSSHIFT.invoicesCount++;POSSHIFT.salesTotal+=tv;if((b.paymentMethod||'cash')==='cash')POSSHIFT.cashSales+=tv;else POSSHIFT.creditTotal+=tv}return Promise.resolve(J({success:true,data:b}))}
  if(m==='PUT'||m==='PATCH'){var b2={};try{b2=JSON.parse(o.body)}catch(e){}var ix=D[res].findIndex(function(r){return r.id===parts[1]});if(ix>-1)Object.assign(D[res][ix],b2);return Promise.resolve(J({success:true,data:D[res][ix]||b2}))}
  if(m==='DELETE'){D[res]=D[res].filter(function(r){return r.id!==parts[1]});return Promise.resolve(J({success:true}))}
 }
