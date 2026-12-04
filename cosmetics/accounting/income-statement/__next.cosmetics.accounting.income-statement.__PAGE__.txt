@@ -1,9 +1,9 @@
 1:"$Sreact.fragment"
 2:I[61304,[],"ClientPageRoot"]
-3:I[69519,["1674","static/chunks/1674-adca1a21a64925d4.js","6007","static/chunks/6007-9272ad5d29903439.js","1567","static/chunks/app/cosmetics/accounting/income-statement/page-11c5a8e819aef80f.js"],"default"]
+3:I[69519,["1674","static/chunks/1674-adca1a21a64925d4.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","6007","static/chunks/6007-f1799b3bad22c48f.js","1567","static/chunks/app/cosmetics/accounting/income-statement/page-72fa90e381c2ffe8.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"LKHs0BV80VUGETTT4h5or"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"xR9MxVwonwb1MYywneJJg"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
