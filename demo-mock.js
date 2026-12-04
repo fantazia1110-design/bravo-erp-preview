@@ -52,6 +52,8 @@ if(path.indexOf('pos/shifts')===0&&m==='GET')return Promise.resolve(J({success:t
 if(path.indexOf('pos/system-customer')===0)return Promise.resolve(J({success:true,data:{id:'cash-1',code:'CASH',name:{ar:'عميل نقدي'},phone:null}}));
 if(path.indexOf('pos/held')===0&&m==='GET')return Promise.resolve(J({success:true,data:[]}));
 if(m!=='GET')return Promise.resolve(J({ok:true,success:true}));
+/* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
+if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
 if(res==='settings')return Promise.resolve(J({ok:true,values:{}}));
 return Promise.resolve(J({ok:true,success:true,values:{},data:[],items:[],results:[],rows:[],total:0}))}
 return of.apply(this,arguments)};
