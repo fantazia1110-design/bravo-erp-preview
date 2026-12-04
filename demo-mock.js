@@ -116,7 +116,7 @@ if(path.indexOf('accounting/')===0){
   function accBal(code,asOf){var s=accSum(code,null,asOf);return (AC[code]&&AC[code].nb==='credit')?r2(s.c-s.d):r2(s.d-s.c)}
   function typeSum(type,from,to){var t=0;Object.keys(AC).forEach(function(k){if(AC[k].type!==type||!AC[k].postable)return;var s=accSum(k,from,to);t+=AC[k].nb==='credit'?(s.c-s.d):(s.d-s.c)});return r2(t)}
   var AGING_C=[{name:'شركة النور للتجارة',due:'2026-11-10',amt:400},{name:'شركة النور للتجارة',due:'2026-10-20',amt:200},{name:'مؤسسة الأمل',due:'2026-11-25',amt:140}];
-  var AGING_S=[{name:'مورد الخامات',due:'2026-03-05',amt:1600},{name:'شركة العبوات',due:'2026-04-20',amt:900}];
+  var AGING_S=[{name:{ar:'مورد الخامات'},due:'2026-03-05',amt:1600},{name:{ar:'شركة العبوات'},due:'2026-04-20',amt:900}];
   function agingRows(src,asOf,label){var o={};src.forEach(function(it){if(asOf&&it.due>asOf)return;var days=Math.round((new Date(asOf+'T00:00:00')-new Date(it.due+'T00:00:00'))/864e5);var k=days<=30?'b0_30':days<=60?'b31_60':days<=90?'b61_90':'b90p';var nm=typeof it.name==='string'?it.name:it.name.ar;o[nm]=o[nm]||{name:it.name,b0_30:0,b31_60:0,b61_90:0,b90p:0};o[nm][k]+=it.amt});return Object.keys(o).map(function(k){var r=o[k];r.total=r2(r.b0_30+r.b31_60+r.b61_90+r.b90p);r.b0_30=r2(r.b0_30);r.b31_60=r2(r.b31_60);r.b61_90=r2(r.b61_90);r.b90p=r2(r.b90p);r.id=k;return r})}
   if(path.indexOf('accounting/journal')===0){
     if(m==='POST'){
@@ -180,7 +180,7 @@ if(path.indexOf('accounting/')===0){
     var aasOf=url.searchParams.get('asOf')||TODAY;
     if(url.searchParams.get('party')==='supplier'){
       var sr=agingRows(AGING_S,aasOf);var st=r2(sr.reduce(function(s,r){return s+r.total},0));var apb=accBal('2100',aasOf);
-      if(Math.abs(st-apb)>0.005)sr.push({id:'adj',name:'غير مخصص',b0_30:r2(apb-st),b31_60:0,b61_90:0,b90p:0,total:r2(apb-st)});
+      if(Math.abs(st-apb)>0.005)sr.push({id:'adj',name:{ar:'غير مخصص'},b0_30:r2(apb-st),b31_60:0,b61_90:0,b90p:0,total:r2(apb-st)});
       return Promise.resolve(J({success:true,data:{estimated:true,asOf:aasOf,rows:sr}}));
     }
     var cr=agingRows(AGING_C,aasOf);var ct=r2(cr.reduce(function(s,r){return s+r.total},0));var arb=accBal('1200',aasOf);
@@ -203,7 +203,7 @@ if(path.indexOf('accounting/')===0){
     ASEED.forEach(function(r){if(r[4]&&M[r[4]])M[r[4]].children.push(M[r[0]]);else RT.push(M[r[0]])});
     function roll(n){if(n.children.length){var t=0;n.children.forEach(function(c){t+=roll(c)});n.balance=r2(t);return t}return n.balance}
     RT.forEach(roll);
-    function out(n){return {id:n.id,code:n.code,name:n.name,type:n.type,normalBalance:n.normalBalance,isPostable:n.isPostable,isSystem:true,systemKey:n.systemKey,balance:Number(n.balance).toFixed(2),children:n.children.map(out)}}
+    function out(n){return {id:n.id,code:n.code,name:n.name.ar,type:n.type,normalBalance:n.normalBalance,isPostable:n.isPostable,isSystem:true,systemKey:n.systemKey,balance:Number(n.balance).toFixed(2),children:n.children.map(out)}}
     return Promise.resolve(J({success:true,data:{asOf:casOf,roots:RT.map(out),totals:{ar:accBal('1200',casOf).toFixed(2),ap:accBal('2100',casOf).toFixed(2),arSubledger:accBal('1200',casOf).toFixed(2),apSubledger:accBal('2100',casOf).toFixed(2)}}}));
   }
 }
