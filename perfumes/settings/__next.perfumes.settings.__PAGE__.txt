@@ -1,9 +1,9 @@
 1:"$Sreact.fragment"
 2:I[61304,[],"ClientPageRoot"]
-3:I[86842,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1686","static/chunks/1686-8023c45639360e4c.js","7582","static/chunks/7582-742e5aea3971c841.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","9379","static/chunks/9379-62fb8373124f7c39.js","8529","static/chunks/8529-5b7275c1d105f208.js","1765","static/chunks/1765-44e0c19969f16872.js","6153","static/chunks/6153-02b3c76954c8cd9d.js","8579","static/chunks/8579-b705f99c1290a87e.js","698","static/chunks/698-e137815bc3efd5b6.js","913","static/chunks/913-5d920e3da562995a.js","8511","static/chunks/8511-9c011baa79ab6744.js","2974","static/chunks/app/perfumes/settings/page-a5661e75a9c59fa4.js"],"default"]
+3:I[86842,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1686","static/chunks/1686-8023c45639360e4c.js","7582","static/chunks/7582-742e5aea3971c841.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-5b7275c1d105f208.js","9379","static/chunks/9379-62fb8373124f7c39.js","1765","static/chunks/1765-3d1e026097f58ec6.js","6153","static/chunks/6153-02b3c76954c8cd9d.js","8579","static/chunks/8579-b705f99c1290a87e.js","698","static/chunks/698-e137815bc3efd5b6.js","913","static/chunks/913-5d920e3da562995a.js","8511","static/chunks/8511-99be65cf1d7d3664.js","2974","static/chunks/app/perfumes/settings/page-cab1e359a8733df7.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"Q3Fj6kj4yj3pq0nx6Zco5"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ANlr0swP0fCO74thotXpz"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
