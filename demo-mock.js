@@ -26,6 +26,20 @@ SEC.forEach(function(s){['خامات أساسية','عبوات','منتجات ن
 function page(arr,q){var lim=Number(q.get('limit')||50),pg=Number(q.get('page')||1);var sec=q.get('section');var rows=arr.filter(function(r){return !sec||!r.section||r.section===sec});var s=(q.get('search')||'').trim();if(s)rows=rows.filter(function(r){return JSON.stringify(r).indexOf(s)>-1});var tot=rows.length;return {success:true,data:rows.slice((pg-1)*lim,pg*lim),pagination:{page:pg,limit:lim,total:tot,totalPages:Math.max(1,Math.ceil(tot/lim))}}}
 ['detergents','perfumes','cosmetics'].forEach(function(s2){D.warehouses.push({id:uid(),code:'WH-2'+s2.slice(0,2),name:{ar:'مخزن التعبئة والتغليف'},type:'branch',section:s2,address:'الجيزة',manager:'أحمد',phone:'01000000001',notes:'',isDefault:false,isActive:true,createdAt:iso(60)})});
 (function(){var b=D.invoices.filter(function(r){return r.status==='partially_paid'})[0];if(b){var c=JSON.parse(JSON.stringify(b));c.id='demo-partial';c.items=c.items||[];D.invoices.push(c)}})();
+/* DEMO-PRODUCTION: دفعات تصنيع تجريبية لكل قسم */
+D['production-batches']=[];
+SEC.forEach(function(sp){
+  var pr=D.products.filter(function(x){return x.section===sp});
+  var st=['planned','in_progress','completed','completed','planned','cancelled'];
+  for(var i=0;i<6;i++){
+    var q=100+i*50, cost=1200+i*400;
+    D['production-batches'].push({id:uid(),batchNumber:'PB-'+sp.slice(0,1).toUpperCase()+(101+i),section:sp,
+      productName:(pr[i%pr.length]&&pr[i%pr.length].name)||{ar:'منتج'},formulaVersion:'v1',
+      plannedQuantity:String(q),actualQuantity:i>1?String(q-5):null,unit:'كجم',wastage:i>1?'2':'0',
+      status:st[i],plannedStartDate:iso(20-i*3),actualStartDate:i>0?iso(19-i*3):null,actualEndDate:i>1?iso(18-i*3):null,
+      totalCost:String(cost),costPerUnit:String(Math.round(cost/q)),assignedTo:'أحمد',createdAt:iso(20-i*3)});
+  }
+});
 /* DEMO-DERIVED: قوايم مشتقة محتاجة في صفحات التفاصيل */
 D.invoices.forEach(function(i){ i.items = i.items || []; i.payments = i.payments || []; });
 D.customers.forEach(function(c){
