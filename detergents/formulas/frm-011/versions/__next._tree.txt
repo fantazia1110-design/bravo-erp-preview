@@ -1,8 +1,8 @@
 :HL["/bravo-erp-preview/_next/static/css/4fa39c8505a05635.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/8f858e4e84d1dce9.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/870f6e5de83c9bad.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/a0edd3870a95f321.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/7574ad57da287107.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/470da29205a0048d.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/a488919321e0ba70.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/18b68441a7feb8d8.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/d49b5ee17f97ed96.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/2e5a7da9193d6480.css","style"]
@@ -19,8 +19,8 @@
 :HL["/bravo-erp-preview/_next/static/css/ce6c8fe544d06dbf.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c29d16f29ba7b4a1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/a859915d06d4ed89.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/176f3d15becf4c4f.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/5e6e9d937a264d20.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/069eb3c627c2ce4e.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"detergents","param":null,"prefetchHints":0,"slots":{"children":{"name":"formulas","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"frm-011","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"versions","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"MBe-0FowaOpWjPAUGfc1c"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"detergents","param":null,"prefetchHints":0,"slots":{"children":{"name":"formulas","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"frm-011","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"versions","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"lCmgCrXIQdHSHBuJGVmTB"}
