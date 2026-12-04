@@ -1,9 +1,9 @@
 1:"$Sreact.fragment"
 2:I[61304,[],"ClientPageRoot"]
-3:I[60342,["1674","static/chunks/1674-adca1a21a64925d4.js","1629","static/chunks/1629-d9c2ff9436f08609.js","2723","static/chunks/2723-e144f4e3aed383d8.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-5b7275c1d105f208.js","1765","static/chunks/1765-c8c0bd44b747920e.js","6153","static/chunks/6153-02b3c76954c8cd9d.js","8579","static/chunks/8579-b705f99c1290a87e.js","698","static/chunks/698-e137815bc3efd5b6.js","913","static/chunks/913-5d920e3da562995a.js","8511","static/chunks/8511-9c011baa79ab6744.js","9566","static/chunks/app/detergents/settings/page-cb7fe960346af9ad.js"],"default"]
+3:I[60342,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1686","static/chunks/1686-8023c45639360e4c.js","7582","static/chunks/7582-742e5aea3971c841.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-5b7275c1d105f208.js","1765","static/chunks/1765-c8c0bd44b747920e.js","6153","static/chunks/6153-02b3c76954c8cd9d.js","8579","static/chunks/8579-b705f99c1290a87e.js","698","static/chunks/698-e137815bc3efd5b6.js","913","static/chunks/913-5d920e3da562995a.js","8511","static/chunks/8511-9c011baa79ab6744.js","9566","static/chunks/app/detergents/settings/page-0f8e677c074940cd.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"xR9MxVwonwb1MYywneJJg"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],null,["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"KLSb3AQwfJFK9apb3NSTP"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
