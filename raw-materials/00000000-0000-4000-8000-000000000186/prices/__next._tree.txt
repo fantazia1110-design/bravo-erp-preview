@@ -1,6 +1,6 @@
 :HL["/bravo-erp-preview/_next/static/css/d5f95db39f2ac7e7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c888d60bba9c86ca.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/4fc0a23226225116.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/eb4b892b21d7b9cc.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/11778a1ea07bc061.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/123dbd94e371e20a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/7077570942878ce4.css","style"]
@@ -22,4 +22,4 @@
 :HL["/bravo-erp-preview/_next/static/css/0f51ed14edbb18f4.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/c324d608fef11fa6.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"raw-materials","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000186","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"prices","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"2BQBgwKSnY3RQljPsVe3n"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"raw-materials","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000186","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"prices","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"kiqDs7Vb2lJwY9y7r9KZ0"}
