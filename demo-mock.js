@@ -105,12 +105,18 @@ if(path.indexOf('accounting/')===0){
   function r2(x){return Math.round((Number(x)||0)*100)/100}
   function mk(n,date,desc,src,ls){return {id:'demo-je-'+n,entryNumber:'JE-2026-'+String(n).padStart(6,'0'),entryDate:date,description:desc,sourceType:src,status:'posted',lines:ls.map(function(l,i){return {id:'l'+n+'-'+(i+1),lineNo:i+1,accountCode:l[0],accountName:AC[l[0]].name,debit:Number(l[1]||0).toFixed(2),credit:Number(l[2]||0).toFixed(2),description:desc}})}}
 
-  window.__demoLedger=window.__demoLedger||[
+  function demoLedgerSeed(){return [
     mk(1,'2026-02-10','استلام مشتريات GRN-2044','goods_receipt',[['1310',2500,0],['2100',0,2500]]),
     mk(2,'2026-03-15','فاتورة بيع FRM-9101','invoice',[['1200',1140,0],['4100',0,1000],['2200',0,140],['5100',600,0],['1310',0,600]]),
     mk(3,'2026-04-05','دفعة فاتورة FRM-9101','invoice_payment',[['1110',400,0],['1200',0,400]]),
     mk(4,'2026-05-20','مصروف كهرباء','expense',[['5290',350,0],['1110',0,350]])
-  ];
+  ]}
+  function demoLedgerLoad(){
+    try{var raw=window.sessionStorage&&sessionStorage.getItem('bravo_demo_ledger');if(raw){var arr=JSON.parse(raw);if(arr&&arr.length)return arr}}catch(e){}
+    return demoLedgerSeed();
+  }
+  function demoLedgerSave(){try{if(window.sessionStorage)sessionStorage.setItem('bravo_demo_ledger',JSON.stringify(LD))}catch(e){}}
+  window.__demoLedger=window.__demoLedger||demoLedgerLoad();
   var LD=window.__demoLedger;
   function accSum(code,from,to){var d=0,c=0;LD.forEach(function(e){if((from&&e.entryDate<from)||(to&&e.entryDate>to))return;(e.lines||[]).forEach(function(l){if(l.accountCode!==code)return;d+=Number(l.debit||0);c+=Number(l.credit||0)})});return {d:r2(d),c:r2(c)}}
   function accBal(code,asOf){var s=accSum(code,null,asOf);return (AC[code]&&AC[code].nb==='credit')?r2(s.c-s.d):r2(s.d-s.c)}
@@ -141,7 +147,7 @@ if(path.indexOf('accounting/')===0){
       if(err)return Promise.resolve(J({success:false,error:err},400));
       var num=LD.length+1;
       var ne=mk(num,dt,mb.description||'قيد يدوي','manual',ls.map(function(l){return [String(l.accountCode),Number(l.debit||0),Number(l.credit||0)]}));
-      ne.manual=true;LD.unshift(ne);
+      ne.manual=true;LD.unshift(ne);demoLedgerSave();
       return Promise.resolve(J({success:true,data:{entryId:ne.id,entryNumber:ne.entryNumber},message:'تم حفظ القيد'}));
     }
     var jid=url.searchParams.get('id');
@@ -190,10 +196,12 @@ if(path.indexOf('accounting/')===0){
   if(path.indexOf('accounting/opening')===0){
     var arb2=accBal('1200',TODAY),apb2=accBal('2100',TODAY);
     if(m==='POST'){
+      var prior=LD.filter(function(e){return e.sourceType==='opening'})[0];if(prior)return Promise.resolve(J({success:false,error:'الأرصدة الافتتاحية اترحلت قبل كده في القيد '+prior.entryNumber},409));
       var ob={};try{ob=JSON.parse(o.body)}catch(e){}
+      if(['cash','bank','wallet'].some(function(k){return !isFinite(Number(ob[k]||0))||Number(ob[k]||0)<0}))return Promise.resolve(J({success:false,error:'المبالغ لازم تكون أرقام غير سالبة'},400));
       var cv=function(x){var n=Number(x||0);return isFinite(n)&&n>0?r2(n):0};
       var ocash=cv(ob.cash),obank=cv(ob.bank),owallet=cv(ob.wallet);
-      var oinv=ob.includeInventory?r2(accBal('1310',TODAY)+accBal('1320',TODAY)+accBal('1330',TODAY)):0;
+      var oinv=0; /* demo inventory is already posted in the seed ledger */
       var odr=r2(ocash+obank+owallet+oinv);
       if(odr<=0)return Promise.resolve(J({success:false,error:'مفيش أرصدة تدخل في القيد الافتتاحي — اكتب مبلغ في الصندوق أو البنك أو المحفظة'},400));
       var ols=[];
@@ -203,10 +211,10 @@ if(path.indexOf('accounting/')===0){
       if(oinv>0)ols.push(['1310',oinv,0]);
       ols.push(['3900',0,odr]);
       var one=mk(LD.length+1,TODAY,'أرصدة افتتاحية','opening',ols);LD.unshift(one);
-      window.__demoOpeningPosted=one.entryNumber;
+      window.__demoOpeningPosted=one.entryNumber;try{if(window.sessionStorage)sessionStorage.setItem('bravo_demo_opening',one.entryNumber)}catch(e){}demoLedgerSave();
       return Promise.resolve(J({success:true,data:{entryId:one.id,entryNumber:one.entryNumber,totalDebit:odr.toFixed(2),totalCredit:odr.toFixed(2)},message:'تم ترحيل الأرصدة الافتتاحية'}));
     }
-    return Promise.resolve(J({success:true,data:{ar:{total:arb2.toFixed(2),rows:[{id:'c1',name:'شركة النور للتجارة',balance:arb2.toFixed(2),inGl:arb2.toFixed(2),opening:arb2.toFixed(2)}]},ap:{total:apb2.toFixed(2),rows:[{id:'s1',name:'مورد الخامات',balance:apb2.toFixed(2),inGl:apb2.toFixed(2),opening:apb2.toFixed(2)}]},inventory:{products:accBal('1310',TODAY).toFixed(2),raw:accBal('1320',TODAY).toFixed(2),packaging:accBal('1330',TODAY).toFixed(2),total:r2(accBal('1310',TODAY)+accBal('1320',TODAY)+accBal('1330',TODAY)).toFixed(2)},alreadyPosted:window.__demoOpeningPosted||null}}));
+    return Promise.resolve(J({success:true,data:{ar:{total:'0.00',rows:[{id:'c1',name:'شركة النور للتجارة',balance:arb2.toFixed(2),inGl:arb2.toFixed(2),opening:'0.00'}]},ap:{total:'0.00',rows:[{id:'s1',name:'مورد الخامات',balance:apb2.toFixed(2),inGl:apb2.toFixed(2),opening:'0.00'}]},inventory:{products:'0.00',raw:'0.00',packaging:'0.00',total:'0.00'},alreadyPosted:(function(){var e=LD.filter(function(e){return e.sourceType==='opening'})[0];return e?{id:e.id,entryNumber:e.entryNumber,entryDate:e.entryDate}:null})()}}));
   }
   if(path.indexOf('accounting/accounts')===0){
     var casOf=url.searchParams.get('asOf')||TODAY;var M={},RT=[];

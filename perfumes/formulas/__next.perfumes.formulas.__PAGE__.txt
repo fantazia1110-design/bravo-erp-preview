@@ -3,5 +3,5 @@
 3:I[90484,[],"OutletBoundary"]
 4:"$Sreact.suspense"
 :HL["/bravo-erp-preview/_next/static/css/92b828b0b6dddf4f.css","style"]
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"perfumes"}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/92b828b0b6dddf4f.css","precedence":"next"}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"2ECPhG03fkcUIlCOnGxUb"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"perfumes"}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/92b828b0b6dddf4f.css","precedence":"next"}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"bzuBfpvyoas7aJvo1BffI"}
 5:null
