@@ -96,17 +96,21 @@ if(path.indexOf('accounting/journal')===0){
     var md=(mb.lines||[]).reduce(function(s,l){return s+Number(l.debit||0)},0);
     var mc=(mb.lines||[]).reduce(function(s,l){return s+Number(l.credit||0)},0);
     if(Math.abs(md-mc)>0.005)return Promise.resolve(J({success:false,error:'القيد غير متوازن: مدين '+md.toFixed(2)+' ودائن '+mc.toFixed(2)},400));
-    return Promise.resolve(J({success:true,data:{entryId:'demo-je-manual',entryNumber:'JE-2026-000005'},message:'تم حفظ القيد'}));
+    window.__demoManualEntries=window.__demoManualEntries||[];
+    var mnum='JE-2026-'+String(5+window.__demoManualEntries.length).padStart(6,'0');
+    window.__demoManualEntries.unshift({id:'demo-je-manual-'+mnum,entryNumber:mnum,entryDate:new Date().toISOString(),description:mb.description||'قيد يدوي',sourceType:'manual',status:'posted',totalDebit:md.toFixed(2),totalCredit:mc.toFixed(2),lines:(mb.lines||[]).length});
+    return Promise.resolve(J({success:true,data:{entryId:'demo-je-manual-'+mnum,entryNumber:mnum},message:'تم حفظ القيد'}));
   }
   var JID='demo-je-1';
   if(url.searchParams.get('id'))return Promise.resolve(J({success:true,data:{entry:{id:JID,entryNumber:'JE-2026-000001',entryDate:new Date().toISOString(),description:'فاتورة بيع',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00'},lines:[{id:'l1',lineNo:1,debit:'1140.00',credit:'0.00',description:'فاتورة بيع',accountCode:'1200',accountName:{ar:'العملاء'}},{id:'l2',lineNo:2,debit:'0.00',credit:'1000.00',description:'فاتورة بيع',accountCode:'4100',accountName:{ar:'المبيعات'}},{id:'l3',lineNo:3,debit:'0.00',credit:'140.00',description:'ضريبة',accountCode:'2200',accountName:{ar:'ضريبة مبيعات مستحقة'}},{id:'l4',lineNo:4,debit:'600.00',credit:'0.00',description:'تكلفة',accountCode:'5100',accountName:{ar:'تكلفة البضاعة المباعة'}},{id:'l5',lineNo:5,debit:'0.00',credit:'600.00',description:'مخزون',accountCode:'1310',accountName:{ar:'مخزون منتجات تامة'}}]}}));
   var d=new Date();
-  return Promise.resolve(J({success:true,data:[
+  var demoManual=window.__demoManualEntries||[];
+  return Promise.resolve(J({success:true,data:[].concat(demoManual,[
     {id:JID,entryNumber:'JE-2026-000001',entryDate:d.toISOString(),description:'فاتورة بيع FRM-9101',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00',lines:5},
     {id:'demo-je-2',entryNumber:'JE-2026-000002',entryDate:d.toISOString(),description:'دفعة فاتورة FRM-9101',sourceType:'invoice_payment',status:'posted',totalDebit:'400.00',totalCredit:'400.00',lines:2},
     {id:'demo-je-3',entryNumber:'JE-2026-000003',entryDate:d.toISOString(),description:'استلام مشتريات GRN-2044',sourceType:'goods_receipt',status:'posted',totalDebit:'2500.00',totalCredit:'2500.00',lines:2},
     {id:'demo-je-4',entryNumber:'JE-2026-000004',entryDate:d.toISOString(),description:'مصروف كهرباء',sourceType:'expense',status:'posted',totalDebit:'350.00',totalCredit:'350.00',lines:2}
-  ]}));
+  ])}));
 }
 if(path.indexOf('accounting/ledger')===0){
   var acc=url.searchParams.get('account')||'ar_customers';
