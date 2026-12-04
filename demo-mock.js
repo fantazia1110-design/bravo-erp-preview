@@ -1,6 +1,6 @@
 /* DEMO MODE: بيانات تجريبية في المتصفح فقط — مفيش سيرفر ولا داتابيز. التعديلات بتعيش في الذاكرة لحد ما الصفحة تتحدث. */
 (function(){
-var POSSHIFT=null,POSHIST=[];var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;
+var POSSHIFT=null,POSHIST=[];var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;var ACCMODE='full';var ACCBAL={ar:8450,ap:6120};
 function uid(){return '00000000-0000-4000-8000-'+('000000000000'+(seq++)).slice(-12)}
 function J(o,s){return new Response(JSON.stringify(o),{status:s||200,headers:{'Content-Type':'application/json'}})}
 function iso(d){return new Date(Date.now()-d*864e5).toISOString()}
@@ -89,7 +89,18 @@ if(path.indexOf('pos/held')===0&&m==='GET')return Promise.resolve(J({success:tru
 if(m!=='GET')return Promise.resolve(J({ok:true,success:true}));
 /* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
 if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
-if(res==='settings')return Promise.resolve(J({ok:true,values:{}}));
+if(res==='settings'){var k=(new URL(p,location.origin)).searchParams.get('key');var vv={};if(k==='accounting_mode')vv.accounting_mode=ACCMODE;return Promise.resolve(J({ok:true,values:vv}));}
+if(path.indexOf('accounting/accounts')===0){
+  var ASEED=[['1000','الأصول','asset','debit',null,null,false],['1100','النقدية والبنوك','asset','debit','1000',null,false],['1110','الصندوق','asset','debit','1100','cash',true],['1120','البنك','asset','debit','1100','bank',true],['1130','المحافظ الإلكترونية','asset','debit','1100','wallet',true],['1200','العملاء','asset','debit','1000','ar_customers',true],['1300','المخزون','asset','debit','1000',null,false],['1310','مخزون منتجات تامة','asset','debit','1300','inv_product',true],['1320','مخزون خامات','asset','debit','1300','inv_raw',true],['1330','مخزون عبوات','asset','debit','1300','inv_packaging',true],['2000','الخصوم','liability','credit',null,null,false],['2100','الموردون','liability','credit','2000','ap_suppliers',true],['2200','ضريبة مبيعات مستحقة','liability','credit','2000','tax_payable',true],['3000','حقوق الملكية','equity','credit',null,null,false],['3100','رأس المال','equity','credit','3000','capital',true],['3900','أرصدة افتتاحية','equity','credit','3000','opening_equity',true],['4000','الإيرادات','revenue','credit',null,null,false],['4100','المبيعات','revenue','credit','4000','sales',true],['4200','مردودات المبيعات','revenue','debit','4000','sales_returns',true],['5000','التكاليف والمصروفات','expense','debit',null,null,false],['5100','تكلفة البضاعة المباعة','expense','debit','5000','cogs',true],['5200','مصروفات التشغيل','expense','debit','5000',null,false],['5290','مصروفات متنوعة','expense','debit','5200','expense_misc',true]];
+  var M={},RT=[];ASEED.forEach(function(r){M[r[0]]={id:r[0],code:r[0],name:r[1],type:r[2],normalBalance:r[3],isPostable:r[6],isSystem:true,systemKey:r[5],balance:r[5]==='ar_customers'?ACCBAL.ar:r[5]==='ap_suppliers'?ACCBAL.ap:0,children:[]}});
+  ASEED.forEach(function(r){if(r[4]&&M[r[4]])M[r[4]].children.push(M[r[0]]);else RT.push(M[r[0]])});
+  function sum(n){if(n.children.length){var t=0;n.children.forEach(function(c){t+=sum(c)});n.balance=t;return t}return n.normalBalance==='debit'?n.balance:-n.balance}
+  RT.forEach(sum);
+  function fin(n){if(n.children.length){var t=0;n.children.forEach(function(c){t+=fin(c)});n.balance=t;return t}var v=n.normalBalance==='debit'?n.balance:-n.balance;n.balance=v;return v}
+  RT.forEach(fin);
+  function out(n){return{id:n.id,code:n.code,name:n.name,type:n.type,normalBalance:n.normalBalance,isPostable:n.isPostable,isSystem:true,systemKey:n.systemKey,balance:Number(n.balance).toFixed(2),children:n.children.map(out)}}
+  return Promise.resolve(J({success:true,data:{roots:RT.map(out),totals:{ar:Number(ACCBAL.ar).toFixed(2),ap:Number(ACCBAL.ap).toFixed(2),arSubledger:Number(ACCBAL.ar).toFixed(2),apSubledger:Number(ACCBAL.ap).toFixed(2)}}}));
+}
 return Promise.resolve(J({ok:true,success:true,values:{},data:[],items:[],results:[],rows:[],total:0}))}
 return of.apply(this,arguments)};
 })();
