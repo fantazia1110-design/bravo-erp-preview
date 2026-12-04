@@ -2,6 +2,6 @@
 2:I[49980,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1991","static/chunks/1991-1316cffca8cf5d77.js","4933","static/chunks/4933-781de11206caefb3.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-710ad5e2307b7e18.js","1765","static/chunks/1765-3b35dfcde4a8f4c3.js","9410","static/chunks/9410-7c7e4247a013136a.js","9517","static/chunks/9517-19e1d7c3fcda9bb9.js","8579","static/chunks/8579-b705f99c1290a87e.js","8810","static/chunks/8810-2d14c8339053e069.js","3919","static/chunks/3919-da5cf0f12fda5072.js","913","static/chunks/913-5d920e3da562995a.js","7375","static/chunks/7375-a79ec30df2bed5e0.js","5105","static/chunks/5105-70b67b7909de9d49.js","1726","static/chunks/app/perfumes/debts/%5Bid%5D/collect/page-bfc2ddc4a7b9c976.js"],"default"]
 4:I[90484,[],"OutletBoundary"]
 5:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"params":"$@3"}],null,["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"lCmgCrXIQdHSHBuJGVmTB"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"params":"$@3"}],null,["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"L8IQ0cUYP_oHhQTjCsICo"}
 3:{"id":"demo-2"}
 6:null
