@@ -2,5 +2,5 @@
 2:I[22409,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1686","static/chunks/1686-8023c45639360e4c.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-710ad5e2307b7e18.js","1765","static/chunks/1765-64404616714927bf.js","9517","static/chunks/9517-e0e391f6d469d1b1.js","698","static/chunks/698-e137815bc3efd5b6.js","913","static/chunks/913-5d920e3da562995a.js","8876","static/chunks/8876-aa406cfa08f73f94.js","3413","static/chunks/3413-c1f521d3a3393e48.js","2307","static/chunks/app/perfumes/academy/%5Bid%5D/page-6bad7f3ba3476d7b.js"],"default"]
 3:I[90484,[],"OutletBoundary"]
 4:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"perfumes","id":"demo-2"}],null,["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"43aSqPHdwlLiUjX76Uy19"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"perfumes","id":"demo-2"}],null,["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"yIar0Df5zbUFq9Kan9_M5"}
 5:null
