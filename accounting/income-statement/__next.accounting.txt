@@ -3,5 +3,5 @@
 3:I[65680,["8500","static/chunks/8500-f62a38ff68ab7f42.js","5525","static/chunks/app/accounting/layout-814466e08c80bd2c.js"],"default"]
 4:I[57121,[],""]
 5:I[74581,[],""]
-0:{"rsc":["$","$1","c",{"children":[null,["$","$L2",null,{"Component":"$3","slots":{"children":["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]},"serverProvidedParams":{"params":{},"promises":["$@6"]}}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"u5kuw-7yxbIgBdV__92bk"}
+0:{"rsc":["$","$1","c",{"children":[null,["$","$L2",null,{"Component":"$3","slots":{"children":["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]},"serverProvidedParams":{"params":{},"promises":["$@6"]}}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"xuu_nf0bNi0WoGK91y6RF"}
 6:"$0:rsc:props:children:1:props:serverProvidedParams:params"
