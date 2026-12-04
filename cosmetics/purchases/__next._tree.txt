@@ -11,7 +11,7 @@
 :HL["/bravo-erp-preview/_next/static/css/0013447dfd4d909a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/6d48d61f85ce4fd2.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/578fb4ffff1cfa0e.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/04c761d05ab3b570.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/afac415a78302f4f.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/4f3d3d593491a30b.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/edcf8b41fbef088b.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/e601a01ebcf99ec1.css","style"]
@@ -19,8 +19,8 @@
 :HL["/bravo-erp-preview/_next/static/css/1f836d44437c7c08.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/6f7b3bc39b566aa1.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/3d41d7c5121dba37.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/34ce5635ffc8e7a2.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/f711a640393f3155.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/a82e84ee7fa5a391.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/7f5cf89b8d2f7763.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"purchases","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"QgvyciDRmaU2gZysHYRAW"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"purchases","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"P4z-ZdQednjx6JSpmjzoz"}
