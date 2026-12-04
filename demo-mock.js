@@ -1,6 +1,6 @@
 /* DEMO MODE: بيانات تجريبية في المتصفح فقط — مفيش سيرفر ولا داتابيز. التعديلات بتعيش في الذاكرة لحد ما الصفحة تتحدث. */
 (function(){
-var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;
+var POSSHIFT=null,POSHIST=[];var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;
 function uid(){return '00000000-0000-4000-8000-'+('000000000000'+(seq++)).slice(-12)}
 function J(o,s){return new Response(JSON.stringify(o),{status:s||200,headers:{'Content-Type':'application/json'}})}
 function iso(d){return new Date(Date.now()-d*864e5).toISOString()}
@@ -54,7 +54,6 @@ if(p.indexOf('/api/')>-1){var m=((o&&o.method)||'GET').toUpperCase();var url=new
 if(path.indexOf('auth/can')===0)return Promise.resolve(J({allowed:true,status:200}));
 if(path.indexOf('auth/')===0)return Promise.resolve(J({user:{id:1,name:'معاينة',role:'admin'},authenticated:true,allowed:true}));
 /* DEMO-POS: وردية الكاشير حيّة داخل الجلسة (فتح/إغلاق/إحصائيات) */
-var POSSHIFT=null,POSHIST=[];
 function posStats(){return POSSHIFT?{salesTotal:POSSHIFT.salesTotal,invoicesCount:POSSHIFT.invoicesCount,expectedCash:(Number(POSSHIFT.openingCash)||0)+POSSHIFT.cashSales,creditTotal:POSSHIFT.creditTotal,returnsTotal:0}:null}
 if(path.indexOf('pos/shifts')===0){
   if(m==='GET')return Promise.resolve(J({success:true,data:{shift:POSSHIFT,stats:posStats(),history:POSHIST}}));
