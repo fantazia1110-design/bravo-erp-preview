@@ -1,6 +1,6 @@
 /* DEMO MODE: بيانات تجريبية في المتصفح فقط — مفيش سيرفر ولا داتابيز. التعديلات بتعيش في الذاكرة لحد ما الصفحة تتحدث. */
 (function(){
-var POSSHIFT=null,POSHIST=[];var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;var ACCMODE='full';var ACCBAL={ar:8450,ap:6120};
+var POSSHIFT=null,POSHIST=[];var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;var ACCMODE=(function(){try{return localStorage.getItem('bravo_demo_accounting_mode')==='simple'?'simple':'full'}catch(e){return 'full'}})();var ACCBAL={ar:8450,ap:6120};
 function uid(){return '00000000-0000-4000-8000-'+('000000000000'+(seq++)).slice(-12)}
 function J(o,s){return new Response(JSON.stringify(o),{status:s||200,headers:{'Content-Type':'application/json'}})}
 function iso(d){return new Date(Date.now()-d*864e5).toISOString()}
@@ -51,6 +51,7 @@ D.products.forEach(function(pr){ pr.relatedFormulas = pr.relatedFormulas || []; 
 window.__DEMO=D;
 window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||'';var p=u.replace(location.origin,'');
 if(p.indexOf('/api/')>-1){var m=((o&&o.method)||'GET').toUpperCase();var url=new URL(p,location.origin);var path=url.pathname.replace(/^.*\/api\//,'').replace(/\/$/,'');var parts=path.split('/');var res=parts[0];
+if(path==='auth/csrf')return Promise.resolve(J({success:true,data:{csrfToken:'demo-csrf-token'}}));
 if(path.indexOf('auth/can')===0)return Promise.resolve(J({allowed:true,status:200}));
 if(path.indexOf('auth/')===0)return Promise.resolve(J({user:{id:1,name:'معاينة',role:'admin'},authenticated:true,allowed:true}));
 /* DEMO-POS: وردية الكاشير حيّة داخل الجلسة (فتح/إغلاق/إحصائيات) */
@@ -86,6 +87,10 @@ if(path==='reports/summary')return Promise.resolve(J({success:true,data:{stats:{
 if(path.indexOf('pos/shifts')===0&&m==='GET')return Promise.resolve(J({success:true,data:{shift:null,stats:null,history:[]}}));
 if(path.indexOf('pos/system-customer')===0)return Promise.resolve(J({success:true,data:{id:'cash-1',code:'CASH',name:{ar:'عميل نقدي'},phone:null}}));
 if(path.indexOf('pos/held')===0&&m==='GET')return Promise.resolve(J({success:true,data:[]}));
+/* DEMO-SETTINGS: وضع المحاسبة (مبسط/محاسبي) بيتخزن ويتفضل بعد refresh */
+if(res==='settings'&&(m==='PUT'||m==='POST')){var sb={};try{sb=JSON.parse(o.body)}catch(e){}
+  if(sb.key==='accounting_mode'){ACCMODE=(sb.value==='full'?'full':'simple');try{localStorage.setItem('bravo_demo_accounting_mode',ACCMODE)}catch(e){}}
+  return Promise.resolve(J({ok:true,success:true,values:{accounting_mode:ACCMODE}}));}
 if(m!=='GET'&&!(m==='POST'&&path.indexOf('accounting/journal')===0))return Promise.resolve(J({ok:true,success:true}));
 /* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
 if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
