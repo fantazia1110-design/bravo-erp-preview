@@ -110,6 +110,19 @@ if(path.indexOf('accounting/ledger')===0){
   if(acc==='ar_customers')rows.push({entryDate:new Date().toISOString(),entryNumber:'JE-2026-000002',description:'دفعة فاتورة FRM-9101',debit:'0.00',credit:'400.00',status:'posted'});
   return Promise.resolve(J({success:true,data:{account:{code:cd,name:{ar:nm},normalBalance:nb},opening:{d:'0',c:'0'},rows:rows}}));
 }
+if(path.indexOf('accounting/trial-balance')===0){
+  var tb=[['1110','الصندوق','debit','400.00','350.00'],['1200','العملاء','debit','1140.00','400.00'],['1310','مخزون منتجات تامة','debit','2500.00','600.00'],['2100','الموردون','credit','0.00','2500.00'],['2200','ضريبة مبيعات مستحقة','credit','0.00','140.00'],['4100','المبيعات','credit','0.00','1000.00'],['5100','تكلفة البضاعة المباعة','debit','600.00','0.00'],['5290','مصروفات متنوعة','debit','350.00','0.00']];
+  return Promise.resolve(J({success:true,data:{asOf:new Date().toISOString().slice(0,10),rows:tb.map(function(r){return{code:r[0],name:{ar:r[1]},type:'',d:r[3],c:r[4]}}),totals:{debit:'4990.00',credit:'4990.00'},balanced:true}}));
+}
+if(path.indexOf('accounting/income-statement')===0){
+  return Promise.resolve(J({success:true,data:{from:new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10),to:new Date().toISOString().slice(0,10),totals:{netSales:'1000.00',grossProfit:'400.00',operatingExpenses:'350.00',netProfit:'50.00'}}}));
+}
+if(path.indexOf('accounting/balance-sheet')===0){
+  return Promise.resolve(J({success:true,data:{asOf:new Date().toISOString().slice(0,10),assets:'2690.00',liabilities:'2640.00',equity:'0.00',profit:'50.00',totalRight:'2690.00',balanced:true}}));
+}
+if(path.indexOf('accounting/aging')===0){
+  return Promise.resolve(J({success:true,data:{rows:[{id:'c1',name:{ar:'شركة النور للتجارة'},b0_30:'400.00',b31_60:'200.00',b61_90:'0.00',b90p:'0.00',total:'600.00'},{id:'c2',name:{ar:'مؤسسة الأمل'},b0_30:'140.00',b31_60:'0.00',b61_90:'0.00',b90p:'0.00',total:'140.00'}]}}));
+}
 if(path.indexOf('accounting/accounts')===0){
   var ASEED=[['1000','الأصول','asset','debit',null,null,false],['1100','النقدية والبنوك','asset','debit','1000',null,false],['1110','الصندوق','asset','debit','1100','cash',true],['1120','البنك','asset','debit','1100','bank',true],['1130','المحافظ الإلكترونية','asset','debit','1100','wallet',true],['1200','العملاء','asset','debit','1000','ar_customers',true],['1300','المخزون','asset','debit','1000',null,false],['1310','مخزون منتجات تامة','asset','debit','1300','inv_product',true],['1320','مخزون خامات','asset','debit','1300','inv_raw',true],['1330','مخزون عبوات','asset','debit','1300','inv_packaging',true],['2000','الخصوم','liability','credit',null,null,false],['2100','الموردون','liability','credit','2000','ap_suppliers',true],['2200','ضريبة مبيعات مستحقة','liability','credit','2000','tax_payable',true],['3000','حقوق الملكية','equity','credit',null,null,false],['3100','رأس المال','equity','credit','3000','capital',true],['3900','أرصدة افتتاحية','equity','credit','3000','opening_equity',true],['4000','الإيرادات','revenue','credit',null,null,false],['4100','المبيعات','revenue','credit','4000','sales',true],['4200','مردودات المبيعات','revenue','debit','4000','sales_returns',true],['5000','التكاليف والمصروفات','expense','debit',null,null,false],['5100','تكلفة البضاعة المباعة','expense','debit','5000','cogs',true],['5200','مصروفات التشغيل','expense','debit','5000',null,false],['5290','مصروفات متنوعة','expense','debit','5200','expense_misc',true]];
   var M={},RT=[];ASEED.forEach(function(r){M[r[0]]={id:r[0],code:r[0],name:r[1],type:r[2],normalBalance:r[3],isPostable:r[6],isSystem:true,systemKey:r[5],balance:r[5]==='ar_customers'?ACCBAL.ar:r[5]==='ap_suppliers'?ACCBAL.ap:0,children:[]}});
