@@ -95,65 +95,117 @@ if(m!=='GET'&&!(m==='POST'&&path.indexOf('accounting/journal')===0))return Promi
 /* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
 if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
 if(res==='settings'){var k=(new URL(p,location.origin)).searchParams.get('key');var vv={};if(k==='accounting_mode')vv.accounting_mode=ACCMODE;return Promise.resolve(J({ok:true,values:vv}));}
-if(path.indexOf('accounting/journal')===0){
-  if(m==='POST'){
-    var mb={};try{mb=JSON.parse(o.body)}catch(e){}
-    var md=(mb.lines||[]).reduce(function(s,l){return s+Number(l.debit||0)},0);
-    var mc=(mb.lines||[]).reduce(function(s,l){return s+Number(l.credit||0)},0);
-    if(Math.abs(md-mc)>0.005)return Promise.resolve(J({success:false,error:'القيد غير متوازن: مدين '+md.toFixed(2)+' ودائن '+mc.toFixed(2)},400));
-    window.__demoManualEntries=window.__demoManualEntries||[];
-    var mnum='JE-2026-'+String(5+window.__demoManualEntries.length).padStart(6,'0');
-    window.__demoManualEntries.unshift({id:'demo-je-manual-'+mnum,entryNumber:mnum,entryDate:new Date().toISOString(),description:mb.description||'قيد يدوي',sourceType:'manual',status:'posted',totalDebit:md.toFixed(2),totalCredit:mc.toFixed(2),lines:(mb.lines||[]).length});
-    return Promise.resolve(J({success:true,data:{entryId:'demo-je-manual-'+mnum,entryNumber:mnum},message:'تم حفظ القيد'}));
-  }
-  var JID='demo-je-1';
-  if(url.searchParams.get('id'))return Promise.resolve(J({success:true,data:{entry:{id:JID,entryNumber:'JE-2026-000001',entryDate:new Date().toISOString(),description:'فاتورة بيع',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00'},lines:[{id:'l1',lineNo:1,debit:'1140.00',credit:'0.00',description:'فاتورة بيع',accountCode:'1200',accountName:{ar:'العملاء'}},{id:'l2',lineNo:2,debit:'0.00',credit:'1000.00',description:'فاتورة بيع',accountCode:'4100',accountName:{ar:'المبيعات'}},{id:'l3',lineNo:3,debit:'0.00',credit:'140.00',description:'ضريبة',accountCode:'2200',accountName:{ar:'ضريبة مبيعات مستحقة'}},{id:'l4',lineNo:4,debit:'600.00',credit:'0.00',description:'تكلفة',accountCode:'5100',accountName:{ar:'تكلفة البضاعة المباعة'}},{id:'l5',lineNo:5,debit:'0.00',credit:'600.00',description:'مخزون',accountCode:'1310',accountName:{ar:'مخزون منتجات تامة'}}]}}));
-  var d=new Date();
-  var demoManual=window.__demoManualEntries||[];
-  return Promise.resolve(J({success:true,data:[].concat(demoManual,[
-    {id:JID,entryNumber:'JE-2026-000001',entryDate:d.toISOString(),description:'فاتورة بيع FRM-9101',sourceType:'invoice',status:'posted',totalDebit:'1140.00',totalCredit:'1140.00',lines:5},
-    {id:'demo-je-2',entryNumber:'JE-2026-000002',entryDate:d.toISOString(),description:'دفعة فاتورة FRM-9101',sourceType:'invoice_payment',status:'posted',totalDebit:'400.00',totalCredit:'400.00',lines:2},
-    {id:'demo-je-3',entryNumber:'JE-2026-000003',entryDate:d.toISOString(),description:'استلام مشتريات GRN-2044',sourceType:'goods_receipt',status:'posted',totalDebit:'2500.00',totalCredit:'2500.00',lines:2},
-    {id:'demo-je-4',entryNumber:'JE-2026-000004',entryDate:d.toISOString(),description:'مصروف كهرباء',sourceType:'expense',status:'posted',totalDebit:'350.00',totalCredit:'350.00',lines:2}
-  ])}));
-}
-if(path.indexOf('accounting/ledger')===0){
-  var acc=url.searchParams.get('account')||'ar_customers';
-  var nm={ar_customers:'العملاء',ap_suppliers:'الموردون',cash:'الصندوق',bank:'البنك',wallet:'المحافظ الإلكترونية',sales:'المبيعات',cogs:'تكلفة البضاعة المباعة',tax_payable:'ضريبة مبيعات مستحقة'}[acc]||'حساب';
-  var cd={ar_customers:'1200',ap_suppliers:'2100',cash:'1110',bank:'1120',wallet:'1130',sales:'4100',cogs:'5100',tax_payable:'2200'}[acc]||'—';
-  var nb=(acc==='ap_suppliers'||acc==='sales'||acc==='tax_payable')?'credit':'debit';
-  var rows=[{entryDate:new Date().toISOString(),entryNumber:'JE-2026-000001',description:'فاتورة بيع FRM-9101',debit:nb==='debit'?'1140.00':'0.00',credit:nb==='debit'?'0.00':'1140.00',status:'posted'}];
-  if(acc==='ar_customers')rows.push({entryDate:new Date().toISOString(),entryNumber:'JE-2026-000002',description:'دفعة فاتورة FRM-9101',debit:'0.00',credit:'400.00',status:'posted'});
-  return Promise.resolve(J({success:true,data:{account:{code:cd,name:{ar:nm},normalBalance:nb},opening:{d:'0',c:'0'},rows:rows}}));
-}
-if(path.indexOf('accounting/trial-balance')===0){
-  var tb=[['1110','الصندوق','debit','400.00','350.00'],['1200','العملاء','debit','1140.00','400.00'],['1310','مخزون منتجات تامة','debit','2500.00','600.00'],['2100','الموردون','credit','0.00','2500.00'],['2200','ضريبة مبيعات مستحقة','credit','0.00','140.00'],['4100','المبيعات','credit','0.00','1000.00'],['5100','تكلفة البضاعة المباعة','debit','600.00','0.00'],['5290','مصروفات متنوعة','debit','350.00','0.00']];
-  return Promise.resolve(J({success:true,data:{asOf:new Date().toISOString().slice(0,10),rows:tb.map(function(r){return{code:r[0],name:{ar:r[1]},type:'',d:r[3],c:r[4]}}),totals:{debit:'4990.00',credit:'4990.00'},balanced:true}}));
-}
-if(path.indexOf('accounting/income-statement')===0){
-  return Promise.resolve(J({success:true,data:{from:new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10),to:new Date().toISOString().slice(0,10),totals:{netSales:'1000.00',grossProfit:'400.00',operatingExpenses:'350.00',netProfit:'50.00'}}}));
-}
-if(path.indexOf('accounting/balance-sheet')===0){
-  return Promise.resolve(J({success:true,data:{asOf:new Date().toISOString().slice(0,10),assets:'2690.00',liabilities:'2640.00',equity:'0.00',profit:'50.00',totalRight:'2690.00',balanced:true}}));
-}
-if(path.indexOf('accounting/aging')===0){
-  if(url.searchParams.get('party')==='supplier')return Promise.resolve(J({success:true,data:{estimated:true,rows:[{id:'s1',name:'مورد الخامات',b0_30:'4000.00',b31_60:'1500.00',b61_90:'620.00',b90p:'0.00',total:'6120.00'},{id:'s2',name:'شركة العبوات',b0_30:'900.00',b31_60:'0.00',b61_90:'0.00',b90p:'0.00',total:'900.00'}]}}));
-  return Promise.resolve(J({success:true,data:{rows:[{id:'c1',name:{ar:'شركة النور للتجارة'},b0_30:'400.00',b31_60:'200.00',b61_90:'0.00',b90p:'0.00',total:'600.00'},{id:'c2',name:{ar:'مؤسسة الأمل'},b0_30:'140.00',b31_60:'0.00',b61_90:'0.00',b90p:'0.00',total:'140.00'}]}}));
-}
-if(path.indexOf('accounting/opening')===0){
-  if(m==='POST')return Promise.resolve(J({success:true,data:{entryId:'demo-je-open',entryNumber:'JE-2026-000009',totalDebit:'35370.00',totalCredit:'35370.00'},message:'تم ترحيل الأرصدة الافتتاحية'}));
-  return Promise.resolve(J({success:true,data:{ar:{total:Number(ACCBAL.ar).toFixed(2),rows:[{id:'c1',name:'شركة النور للتجارة',balance:Number(ACCBAL.ar).toFixed(2),inGl:'0.00',opening:Number(ACCBAL.ar).toFixed(2)}]},ap:{total:Number(ACCBAL.ap).toFixed(2),rows:[{id:'s1',name:'مورد الخامات',balance:Number(ACCBAL.ap).toFixed(2),inGl:'0.00',opening:Number(ACCBAL.ap).toFixed(2)}]},inventory:{products:'12000.00',raw:'8000.00',packaging:'3000.00',total:'23000.00'},alreadyPosted:null}}));
-}
-if(path.indexOf('accounting/accounts')===0){
+if(path.indexOf('accounting/')===0){
+  /* DEMO-ACC: دفتر واحد لكل التقارير — الأرقام مشتقة من نفس السطور، والفلاتر بتحترم التاريخ */
   var ASEED=[['1000','الأصول','asset','debit',null,null,false],['1100','النقدية والبنوك','asset','debit','1000',null,false],['1110','الصندوق','asset','debit','1100','cash',true],['1120','البنك','asset','debit','1100','bank',true],['1130','المحافظ الإلكترونية','asset','debit','1100','wallet',true],['1200','العملاء','asset','debit','1000','ar_customers',true],['1300','المخزون','asset','debit','1000',null,false],['1310','مخزون منتجات تامة','asset','debit','1300','inv_product',true],['1320','مخزون خامات','asset','debit','1300','inv_raw',true],['1330','مخزون عبوات','asset','debit','1300','inv_packaging',true],['2000','الخصوم','liability','credit',null,null,false],['2100','الموردون','liability','credit','2000','ap_suppliers',true],['2200','ضريبة مبيعات مستحقة','liability','credit','2000','tax_payable',true],['3000','حقوق الملكية','equity','credit',null,null,false],['3100','رأس المال','equity','credit','3000','capital',true],['3900','أرصدة افتتاحية','equity','credit','3000','opening_equity',true],['4000','الإيرادات','revenue','credit',null,null,false],['4100','المبيعات','revenue','credit','4000','sales',true],['4200','مردودات المبيعات','revenue','debit','4000','sales_returns',true],['5000','التكاليف والمصروفات','expense','debit',null,null,false],['5100','تكلفة البضاعة المباعة','expense','debit','5000','cogs',true],['5200','مصروفات التشغيل','expense','debit','5000',null,false],['5290','مصروفات متنوعة','expense','debit','5200','expense_misc',true]];
-  var M={},RT=[];ASEED.forEach(function(r){M[r[0]]={id:r[0],code:r[0],name:r[1],type:r[2],normalBalance:r[3],isPostable:r[6],isSystem:true,systemKey:r[5],balance:r[5]==='ar_customers'?ACCBAL.ar:r[5]==='ap_suppliers'?ACCBAL.ap:0,children:[]}});
-  ASEED.forEach(function(r){if(r[4]&&M[r[4]])M[r[4]].children.push(M[r[0]]);else RT.push(M[r[0]])});
-  function sum(n){if(n.children.length){var t=0;n.children.forEach(function(c){t+=sum(c)});n.balance=t;return t}return n.normalBalance==='debit'?n.balance:-n.balance}
-  RT.forEach(sum);
-  function fin(n){if(n.children.length){var t=0;n.children.forEach(function(c){t+=fin(c)});n.balance=t;return t}var v=n.normalBalance==='debit'?n.balance:-n.balance;n.balance=v;return v}
-  RT.forEach(fin);
-  function out(n){return{id:n.id,code:n.code,name:n.name,type:n.type,normalBalance:n.normalBalance,isPostable:n.isPostable,isSystem:true,systemKey:n.systemKey,balance:Number(n.balance).toFixed(2),children:n.children.map(out)}}
-  return Promise.resolve(J({success:true,data:{roots:RT.map(out),totals:{ar:Number(ACCBAL.ar).toFixed(2),ap:Number(ACCBAL.ap).toFixed(2),arSubledger:Number(ACCBAL.ar).toFixed(2),apSubledger:Number(ACCBAL.ap).toFixed(2)}}}));
+  var AC={};ASEED.forEach(function(r){AC[r[0]]={code:r[0],name:{ar:r[1]},type:r[2],nb:r[3],parent:r[4],key:r[5],postable:r[6]}});
+  function p2(n){return (n<10?'0':'')+n}
+  function todayISO(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+  var TODAY=todayISO();
+  function r2(x){return Math.round((Number(x)||0)*100)/100}
+  function mk(n,date,desc,src,ls){return {id:'demo-je-'+n,entryNumber:'JE-2026-'+String(n).padStart(6,'0'),entryDate:date,description:desc,sourceType:src,status:'posted',lines:ls.map(function(l,i){return {id:'l'+n+'-'+(i+1),lineNo:i+1,accountCode:l[0],accountName:AC[l[0]].name,debit:Number(l[1]||0).toFixed(2),credit:Number(l[2]||0).toFixed(2),description:desc}})}}
+
+  window.__demoLedger=window.__demoLedger||[
+    mk(1,'2026-02-10','استلام مشتريات GRN-2044','goods_receipt',[['1310',2500,0],['2100',0,2500]]),
+    mk(2,'2026-03-15','فاتورة بيع FRM-9101','invoice',[['1200',1140,0],['4100',0,1000],['2200',0,140],['5100',600,0],['1310',0,600]]),
+    mk(3,'2026-04-05','دفعة فاتورة FRM-9101','invoice_payment',[['1110',400,0],['1200',0,400]]),
+    mk(4,'2026-05-20','مصروف كهرباء','expense',[['5290',350,0],['1110',0,350]])
+  ];
+  var LD=window.__demoLedger;
+  function accSum(code,from,to){var d=0,c=0;LD.forEach(function(e){if((from&&e.entryDate<from)||(to&&e.entryDate>to))return;(e.lines||[]).forEach(function(l){if(l.accountCode!==code)return;d+=Number(l.debit||0);c+=Number(l.credit||0)})});return {d:r2(d),c:r2(c)}}
+  function accBal(code,asOf){var s=accSum(code,null,asOf);return (AC[code]&&AC[code].nb==='credit')?r2(s.c-s.d):r2(s.d-s.c)}
+  function typeSum(type,from,to){var t=0;Object.keys(AC).forEach(function(k){if(AC[k].type!==type||!AC[k].postable)return;var s=accSum(k,from,to);t+=AC[k].nb==='credit'?(s.c-s.d):(s.d-s.c)});return r2(t)}
+  var AGING_C=[{name:'شركة النور للتجارة',due:'2026-11-10',amt:400},{name:'شركة النور للتجارة',due:'2026-10-20',amt:200},{name:'مؤسسة الأمل',due:'2026-11-25',amt:140}];
+  var AGING_S=[{name:'مورد الخامات',due:'2026-03-05',amt:1600},{name:'شركة العبوات',due:'2026-04-20',amt:900}];
+  function agingRows(src,asOf,label){var o={};src.forEach(function(it){if(asOf&&it.due>asOf)return;var days=Math.round((new Date(asOf+'T00:00:00')-new Date(it.due+'T00:00:00'))/864e5);var k=days<=30?'b0_30':days<=60?'b31_60':days<=90?'b61_90':'b90p';var nm=typeof it.name==='string'?it.name:it.name.ar;o[nm]=o[nm]||{name:it.name,b0_30:0,b31_60:0,b61_90:0,b90p:0};o[nm][k]+=it.amt});return Object.keys(o).map(function(k){var r=o[k];r.total=r2(r.b0_30+r.b31_60+r.b61_90+r.b90p);r.b0_30=r2(r.b0_30);r.b31_60=r2(r.b31_60);r.b61_90=r2(r.b61_90);r.b90p=r2(r.b90p);r.id=k;return r})}
+  if(path.indexOf('accounting/journal')===0){
+    if(m==='POST'){
+      var mb={};try{mb=JSON.parse(o.body)}catch(e){}
+      var ls=mb.lines||[];var err=null;var md=0,mc=0;
+      if(!ls.length||ls.length<2)err='القيد لازم يكون فيه سطرين على الأقل';
+      var dt=String(mb.entryDate||'');
+      if(!err&&!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dt))err='تاريخ القيد مطلوب بصيغة YYYY-MM-DD';
+      if(!err&&dt>TODAY)err='مش مسموح بقيد بتاريخ مستقبلي ('+dt+')';
+      ls.forEach(function(l){
+        var dv=Number(l&&l.debit||0),cv=Number(l&&l.credit||0);
+        if(!isFinite(dv)||!isFinite(cv)){err=err||'فيه مبلغ غير رقمي';return}
+        if(dv<0||cv<0){err=err||'المبلغ السالب مش مسموح';return}
+        if(dv>0&&cv>0){err=err||'السطر ماينفعش يكون مدين ودائن في نفس الوقت';return}
+        if(dv===0&&cv===0){err=err||'كل سطر لازم يكون فيه مدين أو دائن أكبر من صفر';return}
+        var a=AC[String(l.accountCode||'')];
+        if(!a){err=err||('حساب غير موجود: '+(l.accountCode||'—'));return}
+        if(!a.postable){err=err||('مش مسموح بالترحيل على حساب أب: '+a.code+' — '+a.name.ar);return}
+        md+=dv;mc+=cv;
+      });
+      if(!err&&Math.abs(md-mc)>0.005)err='القيد غير متوازن: مدين '+md.toFixed(2)+' ودائن '+mc.toFixed(2);
+      if(err)return Promise.resolve(J({success:false,error:err},400));
+      var num=LD.length+1;
+      var ne=mk(num,dt,mb.description||'قيد يدوي','manual',ls.map(function(l){return [String(l.accountCode),Number(l.debit||0),Number(l.credit||0)]}));
+      ne.manual=true;LD.unshift(ne);
+      return Promise.resolve(J({success:true,data:{entryId:ne.id,entryNumber:ne.entryNumber},message:'تم حفظ القيد'}));
+    }
+    var jid=url.searchParams.get('id');
+    if(jid){var fe=LD.filter(function(e){return e.id===jid})[0];if(!fe)return Promise.resolve(J({success:false,error:'القيد غير موجود'},404));return Promise.resolve(J({success:true,data:{entry:fe,lines:fe.lines}}))}
+    var jrows=LD.slice().sort(function(a,b){return a.entryDate<b.entryDate?1:a.entryDate>b.entryDate?-1:0}).map(function(e){var td=0,tc=0;(e.lines||[]).forEach(function(l){td+=Number(l.debit||0);tc+=Number(l.credit||0)});return {id:e.id,entryNumber:e.entryNumber,entryDate:e.entryDate,description:e.description,sourceType:e.sourceType,status:e.status,totalDebit:td.toFixed(2),totalCredit:tc.toFixed(2),lines:(e.lines||[]).length}});
+    return Promise.resolve(J({success:true,data:jrows}));
+  }
+  if(path.indexOf('accounting/ledger')===0){
+    var acc=url.searchParams.get('account')||'ar_customers';
+    var code=Object.keys(AC).filter(function(k){return AC[k].key===acc})[0]||'1200';
+    var from=url.searchParams.get('from')||'',to=url.searchParams.get('to')||TODAY;
+    var op={d:0,c:0};if(from){LD.forEach(function(e){if(e.entryDate>=from)return;(e.lines||[]).forEach(function(l){if(l.accountCode!==code)return;op.d+=Number(l.debit||0);op.c+=Number(l.credit||0)})});op.d=r2(op.d);op.c=r2(op.c)}
+    var opBal=AC[code].nb==='credit'?r2(op.c-op.d):r2(op.d-op.c);
+    var run=opBal;var lrows=[];
+    LD.slice().sort(function(a,b){return a.entryDate<b.entryDate?-1:1}).forEach(function(e){if(from&&e.entryDate<from)return;if(e.entryDate>to)return;(e.lines||[]).forEach(function(l){if(l.accountCode!==code)return;run=AC[code].nb==='credit'?r2(run-Number(l.credit||0)+Number(l.debit||0)):r2(run+Number(l.debit||0)-Number(l.credit||0));lrows.push({entryDate:e.entryDate,entryNumber:e.entryNumber,description:l.description||e.description,debit:l.debit,credit:l.credit,balance:run.toFixed(2),status:e.status})})});
+    return Promise.resolve(J({success:true,data:{account:{code:code,name:AC[code].name,normalBalance:AC[code].nb},opening:{d:op.d.toFixed(2),c:op.c.toFixed(2),balance:opBal.toFixed(2)},rows:lrows,closing:run.toFixed(2)}}));
+  }
+  if(path.indexOf('accounting/trial-balance')===0){
+    var asOf=url.searchParams.get('asOf')||TODAY;var tbrows=[];var td=0,tc=0;
+    Object.keys(AC).forEach(function(k){var s=accSum(k,null,asOf);if(s.d===0&&s.c===0)return;td+=s.d;tc+=s.c;tbrows.push({code:AC[k].code,name:AC[k].name,type:AC[k].type,d:s.d.toFixed(2),c:s.c.toFixed(2)})});
+    tbrows.sort(function(a,b){return a.code<b.code?-1:1});
+    return Promise.resolve(J({success:true,data:{asOf:asOf,rows:tbrows,totals:{debit:r2(td).toFixed(2),credit:r2(tc).toFixed(2)},balanced:Math.abs(td-tc)<0.005}}));
+  }
+  if(path.indexOf('accounting/income-statement')===0){
+    var ifrom=url.searchParams.get('from')||'2026-01-01',ito=url.searchParams.get('to')||TODAY;
+    var ns=typeSum('revenue',ifrom,ito);var exTot=typeSum('expense',ifrom,ito);var s5=accSum('5100',ifrom,ito);var cogs=r2(s5.d-s5.c);var opex=r2(exTot-cogs);var gp=r2(ns-cogs);
+    return Promise.resolve(J({success:true,data:{from:ifrom,to:ito,totals:{netSales:ns.toFixed(2),grossProfit:gp.toFixed(2),operatingExpenses:opex.toFixed(2),netProfit:r2(gp-opex).toFixed(2)}}}));
+  }
+  if(path.indexOf('accounting/balance-sheet')===0){
+    var basOf=url.searchParams.get('asOf')||TODAY;
+    var A=typeSum('asset',null,basOf),Lb=typeSum('liability',null,basOf),E=typeSum('equity',null,basOf);
+    var P=r2(typeSum('revenue',null,basOf)-typeSum('expense',null,basOf));
+    return Promise.resolve(J({success:true,data:{asOf:basOf,assets:A.toFixed(2),liabilities:Lb.toFixed(2),equity:E.toFixed(2),profit:P.toFixed(2),totalRight:r2(Lb+E+P).toFixed(2),balanced:Math.abs(A-(Lb+E+P))<0.005}}));
+  }
+  if(path.indexOf('accounting/aging')===0){
+    var aasOf=url.searchParams.get('asOf')||TODAY;
+    if(url.searchParams.get('party')==='supplier'){
+      var sr=agingRows(AGING_S,aasOf);var st=r2(sr.reduce(function(s,r){return s+r.total},0));var apb=accBal('2100',aasOf);
+      if(Math.abs(st-apb)>0.005)sr.push({id:'adj',name:'غير مخصص',b0_30:r2(apb-st),b31_60:0,b61_90:0,b90p:0,total:r2(apb-st)});
+      return Promise.resolve(J({success:true,data:{estimated:true,asOf:aasOf,rows:sr}}));
+    }
+    var cr=agingRows(AGING_C,aasOf);var ct=r2(cr.reduce(function(s,r){return s+r.total},0));var arb=accBal('1200',aasOf);
+    if(Math.abs(ct-arb)>0.005)cr.push({id:'adj',name:{ar:'غير مخصص'},b0_30:r2(arb-ct),b31_60:0,b61_90:0,b90p:0,total:r2(arb-ct)});
+    return Promise.resolve(J({success:true,data:{asOf:aasOf,rows:cr}}));
+  }
+  if(path.indexOf('accounting/opening')===0){
+    var arb2=accBal('1200',TODAY),apb2=accBal('2100',TODAY);
+    if(m==='POST'){
+      var ob={};try{ob=JSON.parse(o.body)}catch(e){}
+      var od=0,oc=0;((ob&&ob.lines)||[]).forEach(function(l){od+=Number(l.debit||0);oc+=Number(l.credit||0)});
+      if(((ob&&ob.lines)||[]).length<2||Math.abs(od-oc)>0.005)return Promise.resolve(J({success:false,error:'الأرصدة الافتتاحية لازم تكون متوازنة: مدين '+od.toFixed(2)+' ودائن '+oc.toFixed(2)},400));
+      return Promise.resolve(J({success:true,data:{entryId:'demo-je-open',entryNumber:'JE-2026-000009',totalDebit:od.toFixed(2),totalCredit:oc.toFixed(2)},message:'تم ترحيل الأرصدة الافتتاحية'}));
+    }
+    return Promise.resolve(J({success:true,data:{ar:{total:arb2.toFixed(2),rows:[{id:'c1',name:'شركة النور للتجارة',balance:arb2.toFixed(2),inGl:arb2.toFixed(2),opening:arb2.toFixed(2)}]},ap:{total:apb2.toFixed(2),rows:[{id:'s1',name:'مورد الخامات',balance:apb2.toFixed(2),inGl:apb2.toFixed(2),opening:apb2.toFixed(2)}]},inventory:{products:accBal('1310',TODAY).toFixed(2),raw:accBal('1320',TODAY).toFixed(2),packaging:accBal('1330',TODAY).toFixed(2),total:r2(accBal('1310',TODAY)+accBal('1320',TODAY)+accBal('1330',TODAY)).toFixed(2)},alreadyPosted:null}}));
+  }
+  if(path.indexOf('accounting/accounts')===0){
+    var casOf=url.searchParams.get('asOf')||TODAY;var M={},RT=[];
+    ASEED.forEach(function(r){M[r[0]]={id:r[0],code:r[0],name:{ar:r[1]},type:r[2],normalBalance:r[3],isPostable:r[6],isSystem:true,systemKey:r[5],balance:r[6]?accBal(r[0],casOf):0,children:[]}});
+    ASEED.forEach(function(r){if(r[4]&&M[r[4]])M[r[4]].children.push(M[r[0]]);else RT.push(M[r[0]])});
+    function roll(n){if(n.children.length){var t=0;n.children.forEach(function(c){t+=roll(c)});n.balance=r2(t);return t}return n.balance}
+    RT.forEach(roll);
+    function out(n){return {id:n.id,code:n.code,name:n.name,type:n.type,normalBalance:n.normalBalance,isPostable:n.isPostable,isSystem:true,systemKey:n.systemKey,balance:Number(n.balance).toFixed(2),children:n.children.map(out)}}
+    return Promise.resolve(J({success:true,data:{asOf:casOf,roots:RT.map(out),totals:{ar:accBal('1200',casOf).toFixed(2),ap:accBal('2100',casOf).toFixed(2),arSubledger:accBal('1200',casOf).toFixed(2),apSubledger:accBal('2100',casOf).toFixed(2)}}}));
+  }
 }
 return Promise.resolve(J({ok:true,success:true,values:{},data:[],items:[],results:[],rows:[],total:0}))}
 return of.apply(this,arguments)};
