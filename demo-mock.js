@@ -40,6 +40,72 @@ SEC.forEach(function(sp){
       totalCost:String(cost),costPerUnit:String(Math.round(cost/q)),assignedTo:'أحمد',createdAt:iso(20-i*3)});
   }
 });
+
+/* DEMO-DATA-2: كوليكشنات ناقصة — عبوات، أوامر شراء، أذون استلام، مديونيات، دروس، كتب */
+D.packaging=[];D['purchase-orders']=[];D['goods-receipts']=[];D.debts=[];D.lessons=[];D.books=[];
+var PKG={detergents:[['عبوة بلاستيك 1 لتر','bottle','عبوات','سعة 1 لتر — PET',9.5,1200,200],['جركن 4 لتر','jerrycan','عبوات','سعة 4 لتر — HDPE',26,420,100],['زجاجة 500 مل','bottle','عبوات','سعة 500 مل — شفاف',7.25,2400,300],['غطاء ضغط 28 مم','cap','إغلاق','غطاء ضغط أبيض',1.1,5200,800],['كرتونة تغليف 12 وحدة','box','كرتونة','كرتون مضلع 5 طبقات',14,300,60],['استيكر ملون 10×15','label','ملصقات','ورق لاصق مقاوم للماء',0.75,8000,1000],['كيس شرنك 25 سم','pouch','تغليف','شرنك حراري',3.4,900,150],['برشامة أمان 30 مم','seal','إغلاق','خاتم أمان بلاستيك',0.6,10000,1500]],
+ cosmetics:[['عبوة كريم 50 مل','jar','عبوات','جار أكريليك بغطاء لامع',11,800,150],['زجاجة سيروم 30 مل','bottle','عبوات','زجاج عنبري مع قطارة',13.5,650,120],['أنبوبة جل 75 مل','tube','عبوات','أنبوبة بلاستيك مطبوعة',6.2,1500,250],['علبة ماسك 100 جم','jar','عبوات','علبة معدنية',15,300,80],['غطاء مضخة للوشن','pump','إغلاق','مضخة 24 مم',4.8,2200,400],['كرتونة هدايا مطبوعة','box','كرتونة','كرتون فاخر 4 ألوان',22,180,40],['استيكر ذهبي دائرية','label','ملصقات','استيكر مقاوم للزيت',1.9,6000,900],['كيس حراري للتوصيل','pouch','تغليف','كيس فقاعات',2.3,1200,200]],
+ perfumes:[['زجاجة عطر 100 مل','bottle','عبوات','كريستال مع بخاخ',34,500,100],['زجاجة عطر 50 مل','bottle','عبوات','كريستال مع بخاخ',26,700,120],['غطاء معدني مذهّب','cap','إغلاق','معدن مطلي ذهبي',8.5,1800,300],['علبة كرتون فاخر','box','كرتونة','كرتون مقوى بطبعة مخملية',19,400,80],['كيس مخمل للهدايا','pouch','تغليف','مخمل مع سحاب',7.5,600,120],['استيكر مذهّب شعار','label','ملصقات','فويل ذهبي',2.2,4000,700],['بخاخ مسافر 10 مل','bottle','عبوات','زجاج صغير للجيب',6,900,150],['كرتونة تصدير 24 وحدة','box','كرتونة','كرتون تصدير 5 طبقات',31,150,40]]};
+SEC.forEach(function(sp){
+  (PKG[sp]||[]).forEach(function(r,i){
+    D.packaging.push({id:uid(),section:sp,code:'PKG-'+(101+i),name:{ar:r[0]},type:r[1],category:{ar:r[2]},meta:{ar:r[3]},
+      price:String(r[4]),qty:String(r[5]),reserved:'0',min:String(r[6]),image:'',barcode:'88'+(1000000+i),unitSymbol:'قطعة',
+      isActive:true,sortOrder:i,createdAt:iso(30-i),updatedAt:iso(2)});
+  });
+  var spu=D.suppliers.filter(function(x){return x.section===sp});
+  var rawm=D['raw-materials'].filter(function(x){return x.section===sp});
+  var pkgr=D.packaging.filter(function(x){return x.section===sp});
+  for(var i=0;i<6;i++){
+    var su=spu[i%spu.length], dt=iso(26-i*4);
+    var items=[];
+    for(var j=0;j<3;j++){
+      var it=rawm[(i+j)%rawm.length];
+      items.push({id:'poi-'+sp+'-'+i+'-'+j,item:it?it.name:{ar:'مادة خام'},itemId:it?it.id:'',unit:it?it.unitSymbol:'kg',quantity:String(100+j*25),unitPrice:it?it.currentPrice:'50',lineTotal:String((100+j*25)*Number(it?it.currentPrice:50)),tax:'14',discount:'0'});
+    }
+    var tot=items.reduce(function(a,b){return a+Number(b.lineTotal)},0);
+    D['purchase-orders'].push({id:uid(),section:sp,number:'PO-'+sp.slice(0,1).toUpperCase()+(1001+i),supplier:{ar:su.name.ar},supplierId:su.id,
+      supplierName:su.name.ar,date:dt,orderDate:dt,expectedDate:iso(26-i*4-7),status:['confirmed','received','draft','received','confirmed','cancelled'][i],
+      total:String(tot),subtotal:String(tot),paid:String(i<3?tot:0),remaining:String(i<3?0:tot),itemsCount:items.length,items:items,
+      notes:'',createdAt:dt});
+    if(i<5){
+      D['goods-receipts'].push({id:uid(),section:sp,number:'GRN-'+sp.slice(0,1).toUpperCase()+(201+i),supplier:{ar:su.name.ar},supplierId:su.id,
+        supplierName:su.name.ar,date:iso(24-i*4),receivedDate:iso(24-i*4),poNumber:'PO-'+sp.slice(0,1).toUpperCase()+(1001+i),
+        status:'received',received:true,total:String(tot),itemsCount:items.length,items:items,createdAt:iso(24-i*4)});
+    }
+  }
+  var cus=D.customers.filter(function(x){return x.section===sp});
+  var invs=D.invoices.filter(function(x){return x.section===sp});
+  for(var d=0;d<6;d++){
+    var c=cus[d%cus.length];
+    var mine=invs.filter(function(x){return x.customerId===c.id});
+    var tot2=mine.reduce(function(a,b){return a+Number(b.remainingAmount||0)},0);
+    if(tot2<=0)tot2=350+d*425;
+    var paid=mine.reduce(function(a,b){return a+Number(b.paidAmount||0)},0);
+    D.debts.push({id:uid(),section:sp,customerId:c.id,customer:{ar:c.name.ar},customerName:c.name.ar,
+      totalDebt:String(Math.round(tot2)),remainingDebt:String(Math.round(tot2)),paidAmount:String(Math.round(paid)),
+      invoicesCount:mine.length||1,oldestInvoice:iso(60-d*8),lastPayment:iso(10+d),
+      status:d<2?'late':d===5?'critical':'current',
+      invoices:(mine.length?mine:[{invoiceNumber:'INV-'+sp.slice(0,1).toUpperCase()+(3001+d),invoiceDate:iso(60-d*8),dueDate:iso(46-d*8),total:String(Math.round(tot2)),paidAmount:'0',remainingAmount:String(Math.round(tot2))}]).map(function(v,k){return {number:v.invoiceNumber,date:v.invoiceDate,dueDate:v.dueDate,total:v.total,paid:v.paidAmount,remaining:v.remainingAmount}}),
+      createdAt:iso(60-d*8)});
+  }
+  var LES={detergents:[['أساسيات تركيب المنظفات السائلة',12,true],['تصنيع الصابون السائل خطوة بخطوة',18,false],['حساب تكلفة اللتر بدقة',9,false],['سلامة التعامل مع المواد الكاوية',7,true],['التعبئة والتغليف الاحترافي',10,false],['إدارة مخزون الخامات',15,false]],
+   cosmetics:[['أساسيات تركيبات كريمات البشرة',14,true],['السيروم وفيتامين سي',16,false],['اختيار المواد الحافظة الآمنة',11,false],['تقييم ثبات المستحضرات',9,true],['التسويق لمستحضرات التجميل',13,false],['الامتثال والبطاقة التعريفية',8,false]],
+   perfumes:[['أساسيات تركيب العطور',15,true],['النوتات العليا والوسطى والقاعدة',17,false],['التثبيت والتعتيق',12,false],['العطور الشرقية والفرانكو-عربية',19,false],['تعبئة العطر وحفظه',8,true],['تسعير العطر الفاخر',10,false]]};
+  (LES[sp]||[]).forEach(function(l,i){
+    D.lessons.push({id:uid(),section:sp,title:{ar:l[0]},name:{ar:l[0]},description:{ar:'درس تطبيقي في '+l[0]},category:{ar:i<3?'أساسيات':'متقدم'},
+      level:i<3?'beginner':'intermediate',duration:l[1]*5,price:l[2]?'0':String(150+i*75),isFree:l[2],isPublished:true,categoryName:{ar:i<3?'أساسيات':'متقدم'},categoryId:'ls-cat-'+(i<3?1:2),
+      videoUrl:'',thumbnail:'',lessonsCount:1,createdAt:iso(40-i*3),updatedAt:iso(3)});
+  });
+  var BKS={detergents:[['دليل تركيبات المنظفات','م. أحمد سامي',180,220],['اقتصاديات مصنع المنظفات','د. هالة منير',140,180],['سلامة المواد الكيميائية','م. كريم فؤاد',95,150],['التعبئة والتغليف','م. سارة عادل',120,165],['إدارة الجودة في التصنيع','د. طارق حسين',160,200]],
+   cosmetics:[['تركيبات مستحضرات التجميل','د. منى شريف',210,240],['العناية بالبشرة علمياً','د. ياسمين فتحي',175,195],['المواد الحافظة','م. عمرو زكي',110,160],['تسويق مستحضرات التجميل','أ. نهى سمير',90,140],['الامتثال التنظيمي','د. شريف كامل',130,170]],
+   perfumes:[['فن تركيب العطور','أ. حسام الدين',165,210],['المواد العطرية الخام','د. ليلى مراد',150,185],['العطور الشرقية','أ. خالد عبد الله',140,175],['تسويق العطور الفاخرة','أ. دينا فؤاد',100,150],['التثبيت والتعتيق','م. عمرو حسن',115,155]]};
+  (BKS[sp]||[]).forEach(function(b,i){
+    D.books.push({id:uid(),section:sp,title:{ar:b[0]},name:{ar:b[0]},author:{ar:b[1]},category:{ar:i<2?'مرجع أساسي':'تطبيقي'},
+      price:String(b[3]),isFree:i===0,pages:b[2],pageCount:b[2],description:{ar:'مرجع عملي في '+b[0]},cover:'',pdfUrl:'',downloads:20+i*13,downloadCount:20+i*13,categoryName:{ar:i<2?'مرجع أساسي':'تطبيقي'},categoryId:'bk-cat-'+(i<2?1:2),
+      isPublished:true,createdAt:iso(45-i*4),updatedAt:iso(4)});
+  });
+});
+
 /* DEMO-DERIVED: قوايم مشتقة محتاجة في صفحات التفاصيل */
 D.invoices.forEach(function(i){ i.items = i.items || []; i.payments = i.payments || []; });
 D.customers.forEach(function(c){
@@ -157,6 +223,31 @@ if(D[res]&&parts.length<=2){
  if(m==='PUT'||m==='PATCH'){var b2={};try{b2=JSON.parse(o.body)}catch(e){}var ix=D[res].findIndex(function(r){return r.id===parts[1]});if(ix>-1)Object.assign(D[res][ix],b2);return Promise.resolve(J({success:true,data:D[res][ix]||b2}))}
  if(m==='DELETE'){D[res]=D[res].filter(function(r){return r.id!==parts[1]});return Promise.resolve(J({success:true}))}
 }
+if(path.indexOf('academy/lessons')===0){
+  if(m==='GET'){if(parts.length===3){var lf=D.lessons.filter(function(r){return r.id===parts[2]})[0];return Promise.resolve(J({success:true,data:lf||null}))}
+    return Promise.resolve(J(page(D.lessons,url.searchParams)))}
+  if(m==='POST'){var lb={};try{lb=JSON.parse(o.body)}catch(e){}lb.id=uid();lb.createdAt=iso(0);D.lessons.unshift(lb);return Promise.resolve(J({success:true,data:lb}))}
+  if(m==='PUT'||m==='PATCH'){var lb2={};try{lb2=JSON.parse(o.body)}catch(e){}var lx=D.lessons.findIndex(function(r){return r.id===parts[2]});if(lx>-1)Object.assign(D.lessons[lx],lb2);return Promise.resolve(J({success:true,data:D.lessons[lx]||lb2}))}
+  if(m==='DELETE'){D.lessons=D.lessons.filter(function(r){return r.id!==parts[2]});return Promise.resolve(J({success:true}))}
+}
+if(path==='purchases/summary'){
+  var sec3=url.searchParams.get('section');
+  var po3=D['purchase-orders'].filter(function(r){return !sec3||r.section===sec3});
+  var gr3=D['goods-receipts'].filter(function(r){return !sec3||r.section===sec3});
+  var acc=D.suppliers.filter(function(r){return !sec3||r.section===sec3}).map(function(su,i){
+    var mine=po3.filter(function(p){return p.supplierId===su.id});
+    var tot=mine.reduce(function(a,b){return a+Number(b.total)},0);
+    var pd=mine.reduce(function(a,b){return a+Number(b.paid)},0);
+    return {id:su.id,name:{ar:su.name.ar},type:'supplier',credit:String(Math.round(tot-pd)),amount:String(Math.round(tot)),balance:String(Math.round(tot-pd)),desc:'رصيد مورد',orders:mine.length};
+  });
+  return Promise.resolve(J({success:true,data:{
+    accounts:acc,
+    report:{orders:po3.length,receipts:gr3.length,
+      totalPurchases:po3.reduce(function(a,b){return a+Number(b.total)},0),
+      totalPaid:po3.reduce(function(a,b){return a+Number(b.paid)},0),
+      totalRemaining:po3.reduce(function(a,b){return a+Number(b.remaining)},0)}
+  }}));
+}
 if(path==='reports/summary')return Promise.resolve(J({success:true,data:{stats:{totalSales:184500,totalCost:112300,grossProfit:72200,profitMargin:39.1,totalInvoices:42,totalCustomers:12,totalExpenses:9800,totalUnitsSold:1260},salesData:['يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'].map(function(mn,i){return {month:mn,sales:20000+i*6500,cost:12000+i*3800}}),topProducts:NAMES_P.slice(0,5).map(function(n,i){return {name:{ar:n},quantity:300-i*40,revenue:42000-i*6500}}),recentExpenses:D.expenses.slice(0,6).map(function(x){return {id:x.id,amount:x.amount,description:x.description,date:x.expenseDate}})}}));
 if(path.indexOf('pos/shifts')===0&&m==='GET')return Promise.resolve(J({success:true,data:{shift:null,stats:null,history:[]}}));
 if(path.indexOf('pos/system-customer')===0)return Promise.resolve(J({success:true,data:{id:'cash-1',code:'CASH',name:{ar:'عميل نقدي'},phone:null}}));
@@ -167,7 +258,7 @@ if(res==='settings'&&(m==='PUT'||m==='POST')){var sb={};try{sb=JSON.parse(o.body
   return Promise.resolve(J({ok:true,success:true,values:{accounting_mode:ACCMODE}}));}
 if(m!=='GET'&&!(m==='POST'&&(path.indexOf('accounting/journal')===0||path.indexOf('accounting/opening')===0)))return Promise.resolve(J({ok:true,success:true}));
 /* DEMO-404: كيانات مفيهاش داتا في المعاينة ترجع غير موجود بدل سجل فاضي */
-if(parts.length>=2&&['production','debts','academy'].indexOf(res)>-1)return Promise.resolve(J({success:false,error:'غير موجود'},404));
+/* DEMO-404-REMOVED: كل endpoint مش معروف يرجّع فاضي بدل 404 */
 if(res==='settings'){var k=(new URL(p,location.origin)).searchParams.get('key');var vv={};if(k==='accounting_mode')vv.accounting_mode=ACCMODE;return Promise.resolve(J({ok:true,values:vv}));}
 if(path.indexOf('accounting/')===0){
   /* DEMO-ACC: دفتر واحد لكل التقارير — الأرقام مشتقة من نفس السطور، والفلاتر بتحترم التاريخ */
