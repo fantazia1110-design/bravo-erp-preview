@@ -795,6 +795,16 @@ body {
   flex: 0 0 auto;
   min-width: 62px;
 }
+.app[data-section='sales'] {
+  --sc: #059669;
+  --sc-light: #ecfdf5;
+  --sc-soft: #a7f3d0;
+}
+.app[data-section='cashier'] {
+  --sc: #b45309;
+  --sc-light: #fffbeb;
+  --sc-soft: #fde68a;
+}
 .app[data-section='purchasing'] {
   --sc: #0369a1;
   --sc-light: #f0f9ff;

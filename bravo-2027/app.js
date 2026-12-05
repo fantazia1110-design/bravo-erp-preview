@@ -699,6 +699,16 @@ create table if not exists shifts (
   status text not null default 'open'
 );
 
+create table if not exists sales_invoice_lines (
+  id text primary key,
+  invoice_id text not null,
+  item_id text not null,
+  qty text not null,
+  unit_price text not null,
+  unit_cost text not null,
+  line_total text not null
+);
+
 create index if not exists items_kind_active on items (item_kind, is_active);
 create index if not exists journal_lines_entry on journal_lines (entry_id);
 create index if not exists stock_movements_item on stock_movements (item_id, created_at);
@@ -1639,6 +1649,39 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       return this.all(
         `select r.id, r.doc_no, c.name_ar as customer_name, r.total, r.return_date
        from sales_returns r join customers c on c.id = r.customer_id order by r.created_at desc`
+      );
+    }
+    /** فاتورة بيع بسطور: بتخصم كل سطر من المخزن وبتسجل قيد واحد متوازن. */
+    createMultiLineInvoice(input) {
+      const entryId = this.postEntry(input.entry);
+      const first = input.lines[0];
+      this.db.run(
+        `insert into sales_invoices (id, op_id, doc_no, invoice_date, item_id, qty, unit_price, total, cogs, entry_id, customer_id, shift_id, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [input.invoiceId, `invoice:${input.invoiceId}`, input.docNo, input.date, first?.itemId ?? "", first?.qty ?? "0", first?.unitPrice ?? "0", input.total, input.cogs, entryId, input.customerId, input.shiftId, (/* @__PURE__ */ new Date()).toISOString()]
+      );
+      for (const line2 of input.lines) {
+        this.db.run(
+          `insert into sales_invoice_lines (id, invoice_id, item_id, qty, unit_price, unit_cost, line_total)
+         values (?, ?, ?, ?, ?, ?, ?)`,
+          [cryptoId(), input.invoiceId, line2.itemId, line2.qty, line2.unitPrice, line2.unitCost, line2.lineTotal]
+        );
+        this.postStock({
+          opId: `invoice-out:${input.invoiceId}:${line2.itemId}`,
+          itemId: line2.itemId,
+          kind: "out",
+          qty: line2.qty,
+          unitCost: line2.unitCost,
+          reason: `\u0628\u064A\u0639 \u0641\u0627\u062A\u0648\u0631\u0629 ${input.docNo}`
+        });
+      }
+      return entryId;
+    }
+    invoiceLines(invoiceId) {
+      return this.all(
+        `select l.item_id, i.name_ar, l.qty, l.unit_price, l.line_total
+       from sales_invoice_lines l join items i on i.id = l.item_id where l.invoice_id = ?`,
+        [invoiceId]
       );
     }
   };
@@ -4020,6 +4063,15 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     "5101": "\u062A\u0643\u0644\u0641\u0629 \u0645\u0628\u064A\u0639\u0627\u062A",
     "5901": "\u0641\u0631\u0648\u0642 \u062A\u0642\u0631\u064A\u0628"
   };
+  var SALES_RULES = {
+    sales_invoice: {
+      customers: "1101",
+      "sales.revenue": "4101",
+      cogs: "5101",
+      "inventory.finished": "1301",
+      rounding: "5901"
+    }
+  };
   var PURCHASE_RULES = {
     purchase_receipt: {
       inventory: "1304",
@@ -4367,6 +4419,517 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       toast("\u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645 \u0627\u062A\u0633\u062C\u0644 \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0646");
     });
     const sheet = openSheet({ title: `\u0627\u0633\u062A\u0644\u0627\u0645 ${line2.name_ar}`, body: form, footer: h("div", {}, save) });
+  }
+
+  // src/sales.ts
+  var QUOTE_STATUS = {
+    draft: "\u0639\u0631\u0636",
+    converted: "\u0627\u062A\u062D\u0648\u0644 \u0644\u0641\u0627\u062A\u0648\u0631\u0629",
+    cancelled: "\u0645\u0644\u063A\u064A"
+  };
+  function today() {
+    return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  }
+  function prepareLines(store2, lines) {
+    return lines.map((line2) => {
+      const formula = store2.formulaForProduct(line2.itemId);
+      if (!formula) throw new Error("\u0627\u0644\u0645\u0646\u062A\u062C \u062F\u0647 \u0645\u0634 \u0645\u0631\u0628\u0648\u0637 \u0628\u062A\u0631\u0643\u064A\u0628\u0629\u060C \u0641\u062A\u0643\u0644\u0641\u062A\u0647 \u0645\u0634 \u0645\u0639\u0631\u0648\u0641\u0629");
+      const unitCost = store2.productCostPerKg(formula.formula.id);
+      return {
+        itemId: line2.itemId,
+        qty: line2.qty,
+        unitPrice: line2.unitPrice,
+        unitCost,
+        lineTotal: (Number(line2.qty) * Number(line2.unitPrice)).toFixed(4),
+        cogs: costOfSales(line2.qty, unitCost)
+      };
+    });
+  }
+  function postSale(store2, input) {
+    const prepared = prepareLines(store2, input.lines);
+    const total = prepared.reduce((sum, line2) => sum + Number(line2.lineTotal), 0).toFixed(4);
+    const cogs = prepared.reduce((sum, line2) => sum + Number(line2.cogs), 0).toFixed(4);
+    const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const docNo = store2.nextInvoiceNo();
+    const entry = buildSalesInvoiceEntry(
+      {
+        invoiceId,
+        docNo,
+        invoiceDate: today(),
+        revenue: total,
+        taxTotal: "0",
+        total,
+        cogs,
+        partyId: input.customerId ?? "CASH",
+        costCenterId: null
+      },
+      SALES_RULES
+    );
+    store2.createMultiLineInvoice({
+      invoiceId,
+      docNo,
+      date: today(),
+      customerId: input.customerId,
+      shiftId: input.shiftId,
+      total,
+      cogs,
+      lines: prepared.map((line2) => ({
+        itemId: line2.itemId,
+        qty: line2.qty,
+        unitPrice: line2.unitPrice,
+        unitCost: line2.unitCost,
+        lineTotal: line2.lineTotal
+      })),
+      entry
+    });
+    return { docNo, total, cogs };
+  }
+  function renderSales(ctx) {
+    const customers = ctx.store.listCustomers();
+    const quotes = ctx.store.quoteList();
+    const returns = ctx.store.salesReturnList();
+    const wrapper = h("section", {});
+    const customersCard = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0639\u0645\u0644\u0627\u0621"));
+    if (customers.length === 0) {
+      const add = h("button", { class: "btn btn-block", type: "button" }, "+ \u0639\u0645\u064A\u0644");
+      add.addEventListener("click", () => openCustomerSheet(ctx));
+      customersCard.append(h("p", { class: "muted" }, "\u0645\u0641\u064A\u0634 \u0639\u0645\u0644\u0627\u0621 \u0644\u0633\u0647."), add);
+    } else {
+      const kv = h("div", { class: "kv" });
+      for (const customer of customers) {
+        const row2 = h("div", {}, h("dt", {}, `${customer.name_ar} \xB7 ${customer.code}`), h("dd", {}, `\u0631\u0635\u064A\u062F ${money(customer.balance)}`));
+        row2.style.cursor = "pointer";
+        row2.addEventListener("click", () => openCustomerSheet(ctx, customer));
+        kv.append(row2);
+      }
+      customersCard.append(kv);
+      const add = h("button", { class: "btn btn-ghost btn-block", type: "button", style: "margin-top:10px" }, "+ \u0639\u0645\u064A\u0644");
+      add.addEventListener("click", () => openCustomerSheet(ctx));
+      customersCard.append(add);
+    }
+    wrapper.append(customersCard);
+    const quotesCard = h("div", { class: "card" }, h("h3", {}, "\u0639\u0631\u0648\u0636 \u0627\u0644\u0623\u0633\u0639\u0627\u0631"));
+    if (quotes.length === 0) {
+      quotesCard.append(h("p", { class: "muted" }, "\u0645\u0641\u064A\u0634 \u0639\u0631\u0648\u0636 \u0623\u0633\u0639\u0627\u0631. \u0627\u0644\u0639\u0631\u0636 \u0628\u064A\u062A\u062D\u0648\u0644 \u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u0636\u063A\u0637\u0629."));
+    } else {
+      const list = h("ul", { class: "list" });
+      for (const quote of quotes) {
+        const button = h(
+          "button",
+          { class: "row", type: "button" },
+          h("span", { class: "row-avatar" }, "\u0639"),
+          h(
+            "span",
+            { class: "row-body" },
+            h("span", { class: "row-title" }, `${quote.doc_no} \xB7 ${quote.customer_name}`),
+            h("span", { class: "row-meta" }, h("span", { class: "chip chip-muted" }, quote.quote_date), h("span", { class: "chip" }, QUOTE_STATUS[quote.status] ?? quote.status))
+          ),
+          h("span", { class: "row-end" }, money(quote.total), h("small", {}, "\u062C\u0646\u064A\u0647"))
+        );
+        button.addEventListener("click", () => ctx.openQuote(quote.id));
+        list.append(h("li", {}, button));
+      }
+      quotesCard.append(list);
+    }
+    wrapper.append(quotesCard);
+    const returnCard = h("div", { class: "card" }, h("h3", {}, "\u0645\u0631\u062A\u062C\u0639 \u0628\u064A\u0639"));
+    const returnButton = h("button", { class: "btn btn-ghost btn-block", type: "button" }, "+ \u0645\u0631\u062A\u062C\u0639");
+    returnButton.addEventListener("click", () => openReturnSheet(ctx));
+    returnCard.append(h("p", { class: "muted" }, "\u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u0628\u064A\u0631\u062C\u0639 \u0627\u0644\u0645\u0646\u062A\u062C \u0644\u0644\u0645\u062E\u0632\u0646 \u0648\u064A\u0639\u0643\u0633 \u0627\u0644\u0642\u064A\u062F."), returnButton);
+    wrapper.append(returnCard);
+    if (returns.length > 0) {
+      const returnsCard = h("div", { class: "card" }, h("h3", {}, "\u0645\u0631\u062A\u062C\u0639\u0627\u062A"));
+      const kv = h("div", { class: "kv" });
+      for (const entry of returns) {
+        kv.append(h("div", {}, h("dt", {}, `${entry.doc_no} \xB7 ${entry.customer_name}`), h("dd", {}, money(entry.total))));
+      }
+      returnsCard.append(kv);
+      wrapper.append(returnsCard);
+    }
+    return wrapper;
+  }
+  function openCustomerSheet(ctx, customer) {
+    const nameInput = textInput({ value: customer?.name_ar ?? "", placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644" });
+    const codeInput = textInput({ value: customer?.code ?? "", placeholder: "CUS-001" });
+    const phoneInput = textInput({ value: customer?.phone ?? "", placeholder: "01xxxxxxxxx" });
+    const openingInput = textInput({ value: customer?.opening_balance ?? "0", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, customer ? "\u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" : "\u062D\u0641\u0638 \u0627\u0644\u0639\u0645\u064A\u0644");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644", input: nameInput }),
+      field({ label: "\u0627\u0644\u0643\u0648\u062F", input: codeInput }),
+      field({ label: "\u0627\u0644\u0647\u0627\u062A\u0641", input: phoneInput }),
+      field({ label: "\u0631\u0635\u064A\u062F \u0627\u0641\u062A\u062A\u0627\u062D\u064A", input: openingInput }),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const fail2 = (message) => {
+        errorLine.textContent = message;
+        errorLine.hidden = false;
+      };
+      const name = nameInput.value.trim();
+      if (name.length < 2) return fail2("\u0627\u0643\u062A\u0628 \u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644");
+      const code = codeInput.value.trim();
+      if (code === "") return fail2("\u0627\u0643\u062A\u0628 \u0643\u0648\u062F \u0627\u0644\u0639\u0645\u064A\u0644");
+      if (!customer && ctx.store.customerCodeTaken(code)) return fail2("\u0627\u0644\u0643\u0648\u062F \u0645\u0633\u062A\u062E\u062F\u0645 \u0644\u0639\u0645\u064A\u0644 \u062A\u0627\u0646\u064A");
+      const opening = (openingInput.value || "0").trim() || "0";
+      if (!/^\d+(\.\d+)?$/.test(opening)) return fail2("\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645");
+      if (customer) {
+        ctx.store.updateCustomer(customer.id, { name_ar: name, phone: phoneInput.value.trim(), opening_balance: Number(opening).toFixed(4) });
+      } else {
+        ctx.store.insertCustomer({ code, name_ar: name, phone: phoneInput.value.trim(), opening_balance: Number(opening).toFixed(4) });
+      }
+      await ctx.store.persist();
+      sheet.close();
+      ctx.refresh();
+      toast(customer ? "\u0627\u0644\u0639\u0645\u064A\u0644 \u0627\u062A\u0639\u062F\u0644" : "\u0627\u0644\u0639\u0645\u064A\u0644 \u0627\u062A\u062D\u0641\u0638");
+    });
+    const sheet = openSheet({ title: customer ? "\u062A\u0639\u062F\u064A\u0644 \u0639\u0645\u064A\u0644" : "\u0639\u0645\u064A\u0644 \u062C\u062F\u064A\u062F", body: form, footer: h("div", {}, save) });
+  }
+  function openQuoteSheet(ctx) {
+    const customers = ctx.store.listCustomers();
+    const products = ctx.store.listFinishedProducts();
+    if (customers.length === 0) {
+      openSheet({ title: "\u0639\u0631\u0636 \u0633\u0639\u0631", body: h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u0639\u0645\u064A\u0644 \u0627\u0644\u0623\u0648\u0644.") });
+      return;
+    }
+    if (products.length === 0) {
+      openSheet({ title: "\u0639\u0631\u0636 \u0633\u0639\u0631", body: h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u0645\u0646\u062A\u062C \u0646\u0647\u0627\u0626\u064A \u0627\u0644\u0623\u0648\u0644 (\u0645\u0646 \u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629).") });
+      return;
+    }
+    const customerSelect = select({ value: customers[0].id, items: customers.map((c) => ({ value: c.id, label: `${c.code} \xB7 ${c.name_ar}` })) });
+    const itemSelect = select({ value: products[0].id, items: products.map((p) => ({ value: p.id, label: p.name_ar })) });
+    const qtyInput = textInput({ placeholder: "10", inputmode: "decimal" });
+    const priceInput = textInput({ placeholder: "25", inputmode: "decimal" });
+    const lines = [];
+    const linesBox = h("div", { class: "kv" });
+    const totalLine = h("p", { class: "muted" }, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A 0.00");
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const refreshLines = () => {
+      linesBox.replaceChildren();
+      for (const line2 of lines) linesBox.append(h("div", {}, h("dt", {}, line2.label), h("dd", {}, `${qty(line2.qty)} \xD7 ${money(line2.unitPrice)}`)));
+      totalLine.textContent = `\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A ${money(lines.reduce((sum, l) => sum + Number(l.qty) * Number(l.unitPrice), 0).toFixed(4))}`;
+    };
+    const addLine = h("button", { class: "btn btn-ghost btn-block", type: "button" }, "\u0623\u0636\u0641 \u0633\u0637\u0631");
+    addLine.addEventListener("click", () => {
+      errorLine.hidden = true;
+      const amount = (qtyInput.value || "").trim();
+      const price = (priceInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      if (!/^\d+(\.\d+)?$/.test(price) || Number(price) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0633\u0639\u0631 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      const product = products.find((row2) => row2.id === itemSelect.value);
+      lines.push({ itemId: product.id, qty: amount, unitPrice: Number(price).toFixed(4), label: `${product.name_ar} (${unitLabel(product.base_unit_id)})` });
+      qtyInput.value = "";
+      priceInput.value = "";
+      refreshLines();
+    });
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u062D\u0641\u0638 \u0627\u0644\u0639\u0631\u0636");
+    save.addEventListener("click", async () => {
+      if (lines.length === 0) {
+        errorLine.textContent = "\u0623\u0636\u0641 \u0633\u0637\u0631 \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644";
+        errorLine.hidden = false;
+        return;
+      }
+      const id = ctx.store.createQuote({
+        customerId: customerSelect.value,
+        lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice }))
+      });
+      await ctx.store.persist();
+      sheet.close();
+      ctx.openQuote(id);
+    });
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0639\u0645\u064A\u0644", input: customerSelect }),
+      field({ label: "\u0627\u0644\u0645\u0646\u062A\u062C", input: itemSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629", input: qtyInput }),
+      field({ label: "\u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629", input: priceInput }),
+      addLine,
+      linesBox,
+      totalLine,
+      errorLine
+    );
+    const sheet = openSheet({ title: "\u0639\u0631\u0636 \u0633\u0639\u0631 \u062C\u062F\u064A\u062F", body: form, footer: h("div", {}, save) });
+  }
+  function renderQuote(ctx, quoteId) {
+    const quote = ctx.store.quoteRow(quoteId);
+    if (!quote) {
+      window.location.hash = "#/sales";
+      return h("div", {});
+    }
+    const lines = ctx.store.quoteLines(quoteId);
+    const wrapper = h("section", {});
+    wrapper.append(
+      h(
+        "div",
+        { class: "card" },
+        h("h3", {}, quote.doc_no),
+        h(
+          "div",
+          { class: "kv" },
+          h("div", {}, h("dt", {}, "\u0627\u0644\u0639\u0645\u064A\u0644"), h("dd", {}, quote.customer_name)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062D\u0627\u0644\u0629"), h("dd", {}, QUOTE_STATUS[quote.status] ?? quote.status)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, quote.quote_date)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"), h("dd", {}, money(quote.total)))
+        )
+      )
+    );
+    const linesCard = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0633\u0637\u0648\u0631"));
+    const kv = h("div", { class: "kv" });
+    for (const line2 of lines) kv.append(h("div", {}, h("dt", {}, line2.name_ar), h("dd", {}, `${qty(line2.qty)} \xD7 ${money(line2.unit_price)}`)));
+    linesCard.append(kv);
+    wrapper.append(linesCard);
+    if (quote.status === "draft") {
+      const actions = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629"));
+      const make = h("button", { class: "btn btn-block", type: "button" }, "\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0646 \u0627\u0644\u0639\u0631\u0636");
+      make.addEventListener("click", async () => {
+        try {
+          const result = postSale(ctx.store, {
+            customerId: quote.customer_id,
+            shiftId: null,
+            lines: lines.map((line2) => ({ itemId: line2.item_id, qty: line2.qty, unitPrice: line2.unit_price }))
+          });
+          ctx.store.setQuoteStatus(quoteId, "converted");
+          await ctx.store.persist();
+          ctx.refresh();
+          toast(`\u0641\u0627\u062A\u0648\u0631\u0629 ${result.docNo} \u0627\u062A\u0633\u062C\u0644\u062A`);
+        } catch (error) {
+          toast(errorText(error), true);
+        }
+      });
+      actions.append(h("p", { class: "muted" }, "\u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u062A\u062E\u0635\u0645 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0648\u0628\u062A\u0633\u062C\u0644 \u0642\u064A\u062F \u0645\u062A\u0648\u0627\u0632\u0646."), make);
+      wrapper.append(actions);
+    }
+    return wrapper;
+  }
+  function renderCashier(ctx) {
+    const shift2 = ctx.store.currentShift();
+    const wrapper = h("section", {});
+    if (!shift2) {
+      const card = h("div", { class: "card" }, h("h3", {}, "\u0641\u062A\u062D \u0648\u0631\u062F\u064A\u0629"));
+      const cashInput = textInput({ placeholder: "0", inputmode: "decimal" });
+      const openButton = h("button", { class: "btn btn-block", type: "button" }, "\u0627\u0641\u062A\u062D \u0627\u0644\u0648\u0631\u062F\u064A\u0629");
+      openButton.addEventListener("click", async () => {
+        const value = (cashInput.value || "0").trim() || "0";
+        if (!/^\d+(\.\d+)?$/.test(value)) {
+          toast("\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645", true);
+          return;
+        }
+        try {
+          ctx.store.openShift(Number(value).toFixed(4));
+          await ctx.store.persist();
+          ctx.refresh();
+          toast("\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0627\u062A\u0641\u062A\u062D\u062A");
+        } catch (error) {
+          toast(errorText(error), true);
+        }
+      });
+      card.append(field({ label: "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629", input: cashInput }), openButton);
+      wrapper.append(card);
+    } else {
+      const sales = ctx.store.shiftSales(shift2.id);
+      const card = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629"));
+      card.append(
+        h(
+          "div",
+          { class: "kv" },
+          h("div", {}, h("dt", {}, "\u0627\u062A\u0641\u062A\u062D\u062A"), h("dd", {}, shift2.opened_at.slice(0, 16).replace("T", " "))),
+          h("div", {}, h("dt", {}, "\u0646\u0642\u062F\u064A\u0629 \u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629"), h("dd", {}, money(shift2.opening_cash))),
+          h("div", {}, h("dt", {}, "\u0645\u0628\u064A\u0639\u0627\u062A \u0627\u0644\u0648\u0631\u062F\u064A\u0629"), h("dd", {}, money(sales))),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u0645\u062A\u0648\u0642\u0639 \u0641\u064A \u0627\u0644\u062F\u0631\u062C"), h("dd", {}, money((Number(shift2.opening_cash) + Number(sales)).toFixed(4))))
+        )
+      );
+      wrapper.append(card);
+      const sellCard = h("div", { class: "card" }, h("h3", {}, "\u0628\u064A\u0639 \u0646\u0642\u062F\u064A"));
+      const products = ctx.store.listFinishedProducts();
+      if (products.length === 0) {
+        sellCard.append(h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u0645\u0646\u062A\u062C \u0646\u0647\u0627\u0626\u064A \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0646 \u0627\u0644\u0623\u0648\u0644."));
+      } else {
+        const itemSelect = select({ value: products[0].id, items: products.map((p) => ({ value: p.id, label: `${p.name_ar} (${qty(ctx.store.balanceOf(p.id))})` })) });
+        const qtyInput = textInput({ placeholder: "1", inputmode: "decimal" });
+        const priceInput = textInput({ placeholder: "25", inputmode: "decimal" });
+        const sell = h("button", { class: "btn btn-block", type: "button" }, "\u0627\u062D\u0633\u0628 \u0648\u0628\u064A\u0639");
+        sell.addEventListener("click", async () => {
+          const amount = (qtyInput.value || "").trim();
+          const price = (priceInput.value || "").trim();
+          if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+            toast("\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", true);
+            return;
+          }
+          if (!/^\d+(\.\d+)?$/.test(price) || Number(price) <= 0) {
+            toast("\u0627\u0644\u0633\u0639\u0631 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", true);
+            return;
+          }
+          try {
+            const result = postSale(ctx.store, {
+              customerId: null,
+              shiftId: shift2.id,
+              lines: [{ itemId: itemSelect.value, qty: amount, unitPrice: price }]
+            });
+            await ctx.store.persist();
+            ctx.refresh();
+            toast(`\u0641\u0627\u062A\u0648\u0631\u0629 ${result.docNo} \u0628\u0640 ${money(result.total)}`);
+          } catch (error) {
+            toast(errorText(error), true);
+          }
+        });
+        sellCard.append(
+          field({ label: "\u0627\u0644\u0645\u0646\u062A\u062C", input: itemSelect }),
+          field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629", input: qtyInput }),
+          field({ label: "\u0627\u0644\u0633\u0639\u0631", input: priceInput }),
+          sell
+        );
+      }
+      wrapper.append(sellCard);
+      const closeCard = h("div", { class: "card" }, h("h3", {}, "\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0648\u0631\u062F\u064A\u0629"));
+      const countedInput = textInput({ placeholder: "0", inputmode: "decimal" });
+      const close = h("button", { class: "btn btn-block", type: "button" }, "\u0627\u0642\u0641\u0644 \u0628\u062C\u0631\u062F \u0627\u0644\u0646\u0642\u062F\u064A\u0629");
+      close.addEventListener("click", async () => {
+        const value = (countedInput.value || "").trim();
+        if (!/^\d+(\.\d+)?$/.test(value)) {
+          toast("\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u062C\u0631\u0648\u062F\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645", true);
+          return;
+        }
+        const result = ctx.store.closeShift({ shiftId: shift2.id, countedCash: Number(value).toFixed(4) });
+        await ctx.store.persist();
+        ctx.refresh();
+        toast(`\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0627\u062A\u0642\u0641\u0644\u062A\u060C \u0627\u0644\u0641\u0631\u0642 ${money(result.difference)}`);
+      });
+      closeCard.append(field({ label: "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u062C\u0631\u0648\u062F\u0629", input: countedInput }), close);
+      wrapper.append(closeCard);
+    }
+    const history = ctx.store.shiftList();
+    if (history.length > 0) {
+      const card = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0648\u0631\u062F\u064A\u0627\u062A"));
+      const kv = h("div", { class: "kv" });
+      for (const row2 of history) {
+        kv.append(
+          h(
+            "div",
+            {},
+            h("dt", {}, `${row2.opened_at.slice(0, 16).replace("T", " ")} \xB7 ${row2.status === "open" ? "\u0645\u0641\u062A\u0648\u062D\u0629" : "\u0645\u0642\u0641\u0648\u0644\u0629"}`),
+            h("dd", {}, row2.status === "open" ? "\u2014" : `\u0645\u062A\u0648\u0642\u0639 ${money(row2.expected_cash ?? "0")} \xB7 \u0645\u062C\u0631\u0648\u062F ${money(row2.counted_cash ?? "0")} \xB7 \u0641\u0631\u0642 ${money(row2.difference ?? "0")}`)
+          )
+        );
+      }
+      card.append(kv);
+      wrapper.append(card);
+    }
+    if (!shift2 && history.length === 0) {
+      wrapper.append(emptyState({ title: "\u0645\u0641\u064A\u0634 \u0648\u0631\u062F\u064A\u0627\u062A", message: "\u0627\u0641\u062A\u062D \u0648\u0631\u062F\u064A\u0629 \u0628\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629 \u0639\u0634\u0627\u0646 \u062A\u0628\u062F\u0623 \u062A\u0628\u064A\u0639." }));
+    }
+    return wrapper;
+  }
+  async function postReturn(store2, input) {
+    const formula = store2.formulaForProduct(input.itemId);
+    if (!formula) throw new Error("\u0627\u0644\u0645\u0646\u062A\u062C \u0645\u0634 \u0645\u0631\u0628\u0648\u0637 \u0628\u062A\u0631\u0643\u064A\u0628\u0629");
+    const unitCost = store2.productCostPerKg(formula.formula.id);
+    const total = (Number(input.qty) * Number(input.unitPrice)).toFixed(4);
+    const cogs = costOfSales(input.qty, unitCost);
+    const docNo = store2.nextReturnNo();
+    const entry = buildEntry({
+      opId: `sales-return:${docNo}`,
+      docNo,
+      entryDate: today(),
+      sourceDocType: "sales_return",
+      sourceDocId: docNo,
+      description: "\u0642\u064A\u062F \u0645\u0631\u062A\u062C\u0639 \u0628\u064A\u0639",
+      lines: [
+        { accountId: "4101", debit: total, credit: "0.0000", partyId: null, costCenterId: null, memo: "\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A" },
+        { accountId: "1101", debit: "0.0000", credit: total, partyId: input.customerId, costCenterId: null, memo: "\u0645\u0631\u062A\u062C\u0639 \u0639\u0645\u0644\u0627\u0621" },
+        { accountId: "1301", debit: cogs, credit: "0.0000", partyId: null, costCenterId: null, memo: "\u0645\u062E\u0632\u0648\u0646 \u0631\u062C\u0639" },
+        { accountId: "5101", debit: "0.0000", credit: cogs, partyId: null, costCenterId: null, memo: "\u0639\u0643\u0633 \u062A\u0643\u0644\u0641\u0629 \u0645\u0628\u064A\u0639\u0627\u062A" }
+      ]
+    });
+    store2.createSalesReturn({
+      invoiceId: input.invoiceId,
+      customerId: input.customerId,
+      itemId: input.itemId,
+      qty: input.qty,
+      unitPrice: input.unitPrice,
+      unitCost,
+      total,
+      cogs,
+      entry
+    });
+    store2.moProduce({
+      docId: `return ${docNo}`,
+      itemId: input.itemId,
+      qty: input.qty,
+      unitCost,
+      opId: `sales-return-in:${docNo}`
+    });
+    return docNo;
+  }
+  function openReturnSheet(ctx) {
+    const customers = ctx.store.listCustomers();
+    const products = ctx.store.listFinishedProducts();
+    if (customers.length === 0 || products.length === 0) {
+      openSheet({ title: "\u0645\u0631\u062A\u062C\u0639", body: h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u0639\u0645\u064A\u0644 \u0648\u0645\u0646\u062A\u062C \u0646\u0647\u0627\u0626\u064A \u0627\u0644\u0623\u0648\u0644.") });
+      return;
+    }
+    const customerSelect = select({ value: customers[0].id, items: customers.map((c) => ({ value: c.id, label: `${c.code} \xB7 ${c.name_ar}` })) });
+    const itemSelect = select({ value: products[0].id, items: products.map((p) => ({ value: p.id, label: p.name_ar })) });
+    const qtyInput = textInput({ placeholder: "1", inputmode: "decimal" });
+    const priceInput = textInput({ placeholder: "30", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0645\u0631\u062A\u062C\u0639");
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const amount = (qtyInput.value || "").trim();
+      const price = (priceInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      if (!/^\d+(\.\d+)?$/.test(price) || Number(price) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0633\u0639\u0631 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      try {
+        const docNo = await postReturn(ctx.store, {
+          invoiceId: null,
+          customerId: customerSelect.value,
+          itemId: itemSelect.value,
+          qty: amount,
+          unitPrice: price
+        });
+        await ctx.store.persist();
+        sheet.close();
+        ctx.refresh();
+        toast(`\u0645\u0631\u062A\u062C\u0639 ${docNo} \u0627\u062A\u0633\u062C\u0644`);
+      } catch (error) {
+        errorLine.textContent = errorText(error);
+        errorLine.hidden = false;
+      }
+    });
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0639\u0645\u064A\u0644", input: customerSelect }),
+      field({ label: "\u0627\u0644\u0645\u0646\u062A\u062C", input: itemSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639\u0629", input: qtyInput }),
+      field({ label: "\u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629", input: priceInput }),
+      errorLine
+    );
+    const sheet = openSheet({ title: "\u0645\u0631\u062A\u062C\u0639 \u0628\u064A\u0639", body: form, footer: h("div", {}, save) });
   }
 
   // src/ops.ts
@@ -4779,6 +5342,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (parts[0] === "production") return { name: "production" };
     if (parts[0] === "purchasing" && parts[1] === "po" && parts[2]) return { name: "po", id: parts[2] };
     if (parts[0] === "purchasing") return { name: "purchasing" };
+    if (parts[0] === "sales" && parts[1] === "quote" && parts[2]) return { name: "quote", id: parts[2] };
+    if (parts[0] === "sales") return { name: "sales" };
+    if (parts[0] === "cashier") return { name: "cashier" };
     return { name: "materials" };
   }
   function setSection(section, tabName) {
@@ -4840,6 +5406,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       titleEl.textContent = "\u0627\u0644\u0645\u062E\u0632\u0646";
       subtitleEl.textContent = "\u0631\u0635\u064A\u062F \u0643\u0644 \u0635\u0646\u0641 \u0648\u062D\u0631\u0643\u0627\u062A\u0647";
       setSection("inventory", "stock");
+      store.ensureSalesColumns();
       store.listFinishedProducts();
       const balances = store.balances();
       setAction(
@@ -4866,6 +5433,37 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         window.location.hash = "#/invoices";
       });
       screen.append(renderJournal(ops()));
+      return;
+    }
+    if (route.name === "sales") {
+      titleEl.textContent = "\u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A";
+      subtitleEl.textContent = "\u0639\u0645\u0644\u0627\u0621 \u0648\u0639\u0631\u0648\u0636 \u0623\u0633\u0639\u0627\u0631 \u0648\u0641\u0648\u0627\u062A\u064A\u0631";
+      setSection("sales", "sales");
+      setAction("+ \u0639\u0631\u0636 \u0633\u0639\u0631", () => openQuoteSheet({ store, refresh: render, openQuote }));
+      screen.append(renderSales({ store, refresh: render, openQuote }));
+      return;
+    }
+    if (route.name === "quote") {
+      const quote = store.quoteRow(route.id);
+      if (!quote) {
+        window.location.hash = "#/sales";
+        return;
+      }
+      titleEl.textContent = quote.doc_no;
+      subtitleEl.textContent = "\u0639\u0631\u0636 \u0633\u0639\u0631";
+      setSection("sales", "sales");
+      setAction("\u0631\u062C\u0648\u0639", () => {
+        window.location.hash = "#/sales";
+      });
+      screen.append(renderQuote({ store, refresh: render, openQuote }, route.id));
+      return;
+    }
+    if (route.name === "cashier") {
+      titleEl.textContent = "\u0627\u0644\u0643\u0627\u0634\u064A\u0631";
+      subtitleEl.textContent = "\u0648\u0631\u062F\u064A\u0629 \u0648\u0646\u0642\u062F\u064A\u0629";
+      setSection("cashier", "cashier");
+      setAction(null);
+      screen.append(renderCashier({ store, refresh: render, openQuote }));
       return;
     }
     if (route.name === "purchasing") {
@@ -4921,6 +5519,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       window.location.hash = "#/journal";
     });
     screen.append(renderEntry(ops(), route.id));
+  }
+  function openQuote(id) {
+    window.location.hash = `#/sales/quote/${id}`;
   }
   function openPo(id) {
     window.location.hash = `#/purchasing/po/${id}`;
