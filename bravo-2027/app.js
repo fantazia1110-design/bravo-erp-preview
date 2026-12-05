@@ -638,6 +638,67 @@ create table if not exists purchase_invoices (
   created_at text not null
 );
 
+create table if not exists customers (
+  id text primary key,
+  code text not null unique,
+  name_ar text not null,
+  phone text,
+  opening_balance text not null default '0.0000',
+  deleted_at text,
+  created_at text not null
+);
+
+create table if not exists quotes (
+  id text primary key,
+  doc_no text not null,
+  customer_id text not null,
+  status text not null default 'draft',
+  quote_date text not null,
+  total text not null default '0.0000',
+  created_at text not null
+);
+
+create table if not exists quote_lines (
+  id text primary key,
+  quote_id text not null,
+  item_id text not null,
+  qty text not null,
+  unit_price text not null,
+  sort_order integer not null default 0
+);
+
+create table if not exists sales_returns (
+  id text primary key,
+  doc_no text not null,
+  invoice_id text,
+  customer_id text not null,
+  return_date text not null,
+  total text not null,
+  cogs text not null,
+  entry_id text not null,
+  created_at text not null
+);
+
+create table if not exists sales_return_lines (
+  id text primary key,
+  return_id text not null,
+  item_id text not null,
+  qty text not null,
+  unit_price text not null,
+  unit_cost text not null
+);
+
+create table if not exists shifts (
+  id text primary key,
+  opened_at text not null,
+  opening_cash text not null,
+  closed_at text,
+  counted_cash text,
+  expected_cash text,
+  difference text,
+  status text not null default 'open'
+);
+
 create index if not exists items_kind_active on items (item_kind, is_active);
 create index if not exists journal_lines_entry on journal_lines (entry_id);
 create index if not exists stock_movements_item on stock_movements (item_id, created_at);
@@ -1410,6 +1471,174 @@ create index if not exists formula_lines_version on formula_lines (version_id);
        from purchase_invoices i join suppliers s on s.id = i.supplier_id
        ${poId ? "where i.po_id = ?" : ""} order by i.created_at desc`,
         poId ? [poId] : []
+      );
+    }
+    // ===== المبيعات والكاشير =====
+    /** عمود جديد على جدول موجود من غير ما نكسر قاعدة عند مستخدم قديم. */
+    ensureColumn(table, column, ddl) {
+      try {
+        this.db.run(`alter table ${table} add column ${column} ${ddl}`);
+      } catch {
+      }
+    }
+    ensureSalesColumns() {
+      this.ensureColumn("sales_invoices", "customer_id", "text");
+      this.ensureColumn("sales_invoices", "shift_id", "text");
+    }
+    listCustomers() {
+      return this.all(
+        `select c.*,
+        (select coalesce(sum(cast(i.total as real)), 0) from sales_invoices i where i.customer_id = c.id) as invoiced,
+        (select coalesce(sum(cast(r.total as real)), 0) from sales_returns r where r.customer_id = c.id) as returned
+       from customers c where c.deleted_at is null order by c.created_at desc`
+      ).map((row2) => ({
+        id: row2.id,
+        code: row2.code,
+        name_ar: row2.name_ar,
+        phone: row2.phone,
+        opening_balance: row2.opening_balance,
+        balance: (Number(row2.opening_balance) + Number(row2.invoiced) - Number(row2.returned)).toFixed(4)
+      }));
+    }
+    insertCustomer(input) {
+      const id = cryptoId();
+      this.db.run(
+        `insert into customers (id, code, name_ar, phone, opening_balance, deleted_at, created_at)
+       values (?, ?, ?, ?, ?, null, ?)`,
+        [id, input.code, input.name_ar, input.phone, input.opening_balance, (/* @__PURE__ */ new Date()).toISOString()]
+      );
+      return id;
+    }
+    updateCustomer(id, input) {
+      this.db.run("update customers set name_ar = ?, phone = ?, opening_balance = ? where id = ?", [
+        input.name_ar,
+        input.phone,
+        input.opening_balance,
+        id
+      ]);
+    }
+    customerCodeTaken(code) {
+      return this.one("select id from customers where code = ?", [code]) !== null;
+    }
+    nextQuoteNo() {
+      const row2 = this.one("select count(*) as n from quotes");
+      return `QT-${String(Number(row2?.n ?? 0) + 1).padStart(4, "0")}`;
+    }
+    createQuote(input) {
+      const id = cryptoId();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const total = input.lines.reduce((sum, line2) => sum + Number(line2.qty) * Number(line2.unitPrice), 0).toFixed(4);
+      this.db.run("begin");
+      try {
+        this.db.run(
+          `insert into quotes (id, doc_no, customer_id, status, quote_date, total, created_at)
+         values (?, ?, ?, 'draft', ?, ?, ?)`,
+          [id, this.nextQuoteNo(), input.customerId, now.slice(0, 10), total, now]
+        );
+        input.lines.forEach((line2, index) => {
+          this.db.run(
+            "insert into quote_lines (id, quote_id, item_id, qty, unit_price, sort_order) values (?, ?, ?, ?, ?, ?)",
+            [cryptoId(), id, line2.itemId, line2.qty, line2.unitPrice, index]
+          );
+        });
+        this.db.run("commit");
+      } catch (error) {
+        this.db.run("rollback");
+        throw error;
+      }
+      return id;
+    }
+    quoteList() {
+      return this.all(
+        `select q.id, q.doc_no, c.name_ar as customer_name, q.status, q.quote_date, q.total
+       from quotes q join customers c on c.id = q.customer_id order by q.created_at desc`
+      );
+    }
+    quoteRow(id) {
+      return this.one(
+        `select q.id, q.doc_no, q.customer_id, c.name_ar as customer_name, q.status, q.quote_date, q.total
+       from quotes q join customers c on c.id = q.customer_id where q.id = ?`,
+        [id]
+      );
+    }
+    quoteLines(quoteId) {
+      return this.all(
+        `select l.item_id, i.name_ar, l.qty, l.unit_price from quote_lines l join items i on i.id = l.item_id
+       where l.quote_id = ? order by l.sort_order`,
+        [quoteId]
+      );
+    }
+    setQuoteStatus(quoteId, status) {
+      this.db.run("update quotes set status = ? where id = ?", [status, quoteId]);
+    }
+    /** فاتورة بيع مربوطة بعميل وبوردية كاشير. */
+    createCustomerInvoice(input) {
+      const entryId = this.postEntry(input.entry);
+      this.db.run(
+        `insert into sales_invoices (id, doc_no, invoice_date, item_id, qty, unit_price, total, cogs, entry_id, customer_id, shift_id, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [input.invoiceId, input.docNo, input.date, input.itemId, input.qty, input.unitPrice, input.total, input.cogs, entryId, input.customerId, input.shiftId, (/* @__PURE__ */ new Date()).toISOString()]
+      );
+      return entryId;
+    }
+    openShift(openingCash) {
+      const open = this.one("select id from shifts where status = 'open'");
+      if (open) throw new DomainFail("SHIFT_OPEN", "\u0641\u064A\u0647 \u0648\u0631\u062F\u064A\u0629 \u0645\u0641\u062A\u0648\u062D\u0629 \u0628\u0627\u0644\u0641\u0639\u0644\u060C \u0627\u0642\u0641\u0644\u0647\u0627 \u0627\u0644\u0623\u0648\u0644");
+      const id = cryptoId();
+      this.db.run(
+        `insert into shifts (id, opened_at, opening_cash, closed_at, counted_cash, expected_cash, difference, status)
+       values (?, ?, ?, null, null, null, null, 'open')`,
+        [id, (/* @__PURE__ */ new Date()).toISOString(), openingCash]
+      );
+      return id;
+    }
+    currentShift() {
+      return this.one("select id, opened_at, opening_cash, status from shifts where status = 'open'");
+    }
+    shiftSales(shiftId) {
+      const row2 = this.one(
+        "select coalesce(sum(cast(total as real)), 0) as total from sales_invoices where shift_id = ?",
+        [shiftId]
+      );
+      return Number(row2?.total ?? 0).toFixed(4);
+    }
+    closeShift(input) {
+      const shift2 = this.one("select opening_cash from shifts where id = ?", [input.shiftId]);
+      if (!shift2) throw new DomainFail("SHIFT_NOT_FOUND", "\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F\u0629");
+      const expected = (Number(shift2.opening_cash) + Number(this.shiftSales(input.shiftId))).toFixed(4);
+      const difference = (Number(input.countedCash) - Number(expected)).toFixed(4);
+      this.db.run(
+        `update shifts set closed_at = ?, counted_cash = ?, expected_cash = ?, difference = ?, status = 'closed' where id = ?`,
+        [(/* @__PURE__ */ new Date()).toISOString(), input.countedCash, expected, difference, input.shiftId]
+      );
+      return { expected, difference };
+    }
+    shiftList() {
+      return this.all("select * from shifts order by opened_at desc limit 30");
+    }
+    nextReturnNo() {
+      const row2 = this.one("select count(*) as n from sales_returns");
+      return `SR-${String(Number(row2?.n ?? 0) + 1).padStart(4, "0")}`;
+    }
+    createSalesReturn(input) {
+      const entryId = this.postEntry(input.entry);
+      const id = cryptoId();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      this.db.run(
+        `insert into sales_returns (id, doc_no, invoice_id, customer_id, return_date, total, cogs, entry_id, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, this.nextReturnNo(), input.invoiceId, input.customerId, now.slice(0, 10), input.total, input.cogs, entryId, now]
+      );
+      this.db.run(
+        "insert into sales_return_lines (id, return_id, item_id, qty, unit_price, unit_cost) values (?, ?, ?, ?, ?, ?)",
+        [cryptoId(), id, input.itemId, input.qty, input.unitPrice, input.unitCost]
+      );
+      return id;
+    }
+    salesReturnList() {
+      return this.all(
+        `select r.id, r.doc_no, c.name_ar as customer_name, r.total, r.return_date
+       from sales_returns r join customers c on c.id = r.customer_id order by r.created_at desc`
       );
     }
   };
@@ -3780,7 +4009,17 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     });
   }
 
-  // src/purchasing.ts
+  // src/accounts.ts
+  var ACCOUNT_NAME = {
+    "1101": "\u0639\u0645\u0644\u0627\u0621",
+    "1301": "\u0645\u062E\u0632\u0648\u0646 \u0645\u0646\u062A\u062C \u062A\u0627\u0645",
+    "1304": "\u0645\u062E\u0632\u0648\u0646 \u062E\u0627\u0645\u0627\u062A",
+    "1401": "\u0636\u0631\u064A\u0628\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A",
+    "2101": "\u0645\u0648\u0631\u062F\u0648\u0646",
+    "4101": "\u0625\u064A\u0631\u0627\u062F\u0627\u062A \u0645\u0628\u064A\u0639\u0627\u062A",
+    "5101": "\u062A\u0643\u0644\u0641\u0629 \u0645\u0628\u064A\u0639\u0627\u062A",
+    "5901": "\u0641\u0631\u0648\u0642 \u062A\u0642\u0631\u064A\u0628"
+  };
   var PURCHASE_RULES = {
     purchase_receipt: {
       inventory: "1304",
@@ -3788,6 +4027,11 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       suppliers: "2101"
     }
   };
+  function accountLabel(accountId) {
+    return ACCOUNT_NAME[accountId] ?? accountId;
+  }
+
+  // src/purchasing.ts
   var PO_STATUS = {
     draft: "\u0645\u0633\u0648\u062F\u0629",
     partial: "\u0645\u0633\u062A\u0644\u0645 \u062C\u0632\u0626\u064A",
@@ -4126,22 +4370,6 @@ create index if not exists formula_lines_version on formula_lines (version_id);
   }
 
   // src/ops.ts
-  var ACCOUNT_NAME = {
-    "1101": "\u0639\u0645\u0644\u0627\u0621",
-    "1301": "\u0645\u062E\u0632\u0648\u0646 \u0645\u0646\u062A\u062C \u062A\u0627\u0645",
-    "4101": "\u0625\u064A\u0631\u0627\u062F\u0627\u062A \u0645\u0628\u064A\u0639\u0627\u062A",
-    "5101": "\u062A\u0643\u0644\u0641\u0629 \u0645\u0628\u064A\u0639\u0627\u062A",
-    "5901": "\u0641\u0631\u0648\u0642 \u062A\u0642\u0631\u064A\u0628"
-  };
-  var RULES = {
-    sales_invoice: {
-      customers: "1101",
-      "sales.revenue": "4101",
-      cogs: "5101",
-      "inventory.finished": "1301",
-      rounding: "5901"
-    }
-  };
   function newOpId(prefix) {
     const c = globalThis.crypto;
     const tail = c && typeof c.randomUUID === "function" ? c.randomUUID() : String(Date.now());
@@ -4488,7 +4716,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       const amount = Number(line2.debit) > 0 ? line2.debit : line2.credit;
       const side = Number(line2.debit) > 0 ? "\u0645\u062F\u064A\u0646" : "\u062F\u0627\u0626\u0646";
       table.append(
-        h("div", {}, h("dt", {}, `${ACCOUNT_NAME[line2.account_id] ?? line2.account_id} \xB7 ${side}`), h("dd", {}, money(amount)))
+        h(
+          "div",
+          {},
+          h("dt", {}, `${accountLabel(line2.account_id)} \xB7 ${side}`),
+          h("dd", {}, money(amount), h("small", { class: "muted" }, ` ${line2.account_id}`))
+        )
       );
     }
     table.append(
