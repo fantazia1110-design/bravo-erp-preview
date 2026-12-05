@@ -6,11 +6,11 @@
 :HL["/bravo-erp-preview/_next/static/css/1c5f24bf03d65a52.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/8a4016508a7fad90.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/2e5a7da9193d6480.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/5dba46ebb63ffac8.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/554e2efe3a60e87a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/1c8c501963e173d5.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/935ba5723ba853c7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/cad7b5784a01ba07.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/3e0a0a35bf6200b3.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/500950315cdacf37.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/163985ef3008b26c.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/206a3635d99e08bf.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/3b2aa98156c51d25.css","style"]
@@ -21,6 +21,6 @@
 :HL["/bravo-erp-preview/_next/static/css/02341f3838274ef7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f85c070f3d918313.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/e01d4c181969306b.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/4fc73e3d68c069cd.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/64b451ca6100d170.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"perfumes","param":null,"prefetchHints":0,"slots":{"children":{"name":"accounting","param":null,"prefetchHints":0,"slots":{"children":{"name":"trial-balance","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"e8HFBjvBlCBGbHXAFVTFa"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"perfumes","param":null,"prefetchHints":0,"slots":{"children":{"name":"accounting","param":null,"prefetchHints":0,"slots":{"children":{"name":"trial-balance","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"ekxWMtwnYl1W6APgbRn6e"}
