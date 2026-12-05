@@ -10,9 +10,9 @@
 :HL["/bravo-erp-preview/_next/static/css/2c8edfd54eddb140.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/9c1ac32c6e730464.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/eb1e94c52551295b.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/bde1494eede277cd.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/d4134875ae9247cc.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/a71ed595b2eb8ec7.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/aa93f5c0dae2d113.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/163985ef3008b26c.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/206a3635d99e08bf.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/ac252bf69258ae59.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/d780aab343b4e9a6.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f3aa6c1299d1897f.css","style"]
@@ -23,4 +23,4 @@
 :HL["/bravo-erp-preview/_next/static/css/eb587c67b65c6f4e.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/8ee865876a86e6e8.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"customers","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000104","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"edit","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"XpBLOwYBtWB8UciFWlMzH"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"customers","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000104","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"edit","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"ic-YavcErqwgATrOp4HHG"}
