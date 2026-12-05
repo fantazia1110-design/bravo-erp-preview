@@ -4,5 +4,5 @@
 4:"$Sreact.suspense"
 :HL["/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/069eb3c627c2ce4e.css","style"]
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"cosmetics"}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/069eb3c627c2ce4e.css","precedence":"next"}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"BIOD5PXPLIVxyNVL-eZRw"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"cosmetics"}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/d6104974c40188ff.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/069eb3c627c2ce4e.css","precedence":"next"}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"JH0Kgnp5xDzWRCRH5_3wY"}
 5:null
