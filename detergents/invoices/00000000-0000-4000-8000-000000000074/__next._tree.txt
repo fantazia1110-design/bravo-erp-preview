@@ -20,7 +20,7 @@
 :HL["/bravo-erp-preview/_next/static/css/f815ffbd501258fb.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/02341f3838274ef7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/95824fd947bb4eea.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/049dfd5115be5dd6.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/87d99ba1d4186363.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/8c0fd608b6a8ccbe.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/0dad01fc3261fed4.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"detergents","param":null,"prefetchHints":0,"slots":{"children":{"name":"invoices","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000074","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"4OiLqHKGjwebrviDuRwB5"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"detergents","param":null,"prefetchHints":0,"slots":{"children":{"name":"invoices","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000074","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"EKHok8zRaXYM7jvfPlzyh"}
