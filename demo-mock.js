@@ -104,7 +104,8 @@ SEC.forEach(function(sp){
       items.push({id:'poi-'+sp+'-'+i+'-'+j,item:it?it.name:{ar:'مادة خام'},itemId:it?it.id:'',unit:it?it.unitSymbol:'kg',quantity:String(100+j*25),unitPrice:it?it.currentPrice:'50',lineTotal:String((100+j*25)*Number(it?it.currentPrice:50)),tax:'14',discount:'0'});
     }
     var tot=items.reduce(function(a,b){return a+Number(b.lineTotal)},0);
-    D['purchase-orders'].push({id:uid(),section:sp,number:'PO-'+sp.slice(0,1).toUpperCase()+(1001+i),supplier:{ar:su.name.ar},supplierId:su.id,
+    var pon='PO-'+sp.slice(0,1).toUpperCase()+(1001+i);
+    D['purchase-orders'].push({id:uid(),section:sp,number:pon,poNumber:pon,supplier:{ar:su.name.ar},supplierId:su.id,
       supplierName:su.name.ar,date:dt,orderDate:dt,expectedDate:iso(26-i*4-7),status:['confirmed','received','draft','received','confirmed','cancelled'][i],
       total:String(tot),subtotal:String(tot),paid:String(i<3?tot:0),remaining:String(i<3?0:tot),itemsCount:items.length,items:items,
       notes:'',createdAt:dt});
