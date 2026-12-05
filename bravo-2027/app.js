@@ -595,6 +595,49 @@ create table if not exists qc_inspections (
   inspected_at text not null
 );
 
+create table if not exists suppliers (
+  id text primary key,
+  code text not null unique,
+  name_ar text not null,
+  phone text,
+  opening_balance text not null default '0.0000',
+  deleted_at text,
+  created_at text not null
+);
+
+create table if not exists purchase_orders (
+  id text primary key,
+  doc_no text not null,
+  supplier_id text not null,
+  status text not null default 'draft',
+  order_date text not null,
+  total text not null default '0.0000',
+  created_at text not null
+);
+
+create table if not exists purchase_order_lines (
+  id text primary key,
+  po_id text not null,
+  item_id text not null,
+  qty text not null,
+  unit_price text not null,
+  received_qty text not null default '0.000000',
+  sort_order integer not null default 0
+);
+
+create table if not exists purchase_invoices (
+  id text primary key,
+  doc_no text not null,
+  po_id text not null,
+  supplier_id text not null,
+  invoice_date text not null,
+  net text not null,
+  tax text not null default '0.0000',
+  total text not null,
+  entry_id text not null,
+  created_at text not null
+);
+
 create index if not exists items_kind_active on items (item_kind, is_active);
 create index if not exists journal_lines_entry on journal_lines (entry_id);
 create index if not exists stock_movements_item on stock_movements (item_id, created_at);
@@ -1187,6 +1230,186 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       return this.all(
         "select result, notes, inspected_at, batch_id from qc_inspections where mo_id = ? order by inspected_at desc",
         [moId]
+      );
+    }
+    // ===== المشتريات =====
+    /** قيد محاسبي من محرك الترحيل زي ما هو، وبنفس الـ op_id مرة واحدة بس. */
+    postEntry(entry) {
+      const existing = this.one("select id from journal_entries where op_id = ?", [entry.opId]);
+      if (existing) return existing.id;
+      const entryId = cryptoId();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      this.db.run("begin");
+      try {
+        this.db.run(
+          `insert into journal_entries (id, op_id, doc_no, entry_date, description, source_doc_type,
+          source_doc_id, status, total_debit, total_credit, created_at)
+         values (?, ?, ?, ?, ?, ?, ?, 'posted', ?, ?, ?)`,
+          [entryId, entry.opId, entry.docNo, entry.entryDate, entry.description, entry.sourceDocType, entry.sourceDocId, entry.totalDebit, entry.totalCredit, now]
+        );
+        for (const line2 of entry.lines) {
+          this.db.run(
+            `insert into journal_lines (id, entry_id, account_id, debit, credit, party_id, cost_center_id, memo)
+           values (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [cryptoId(), entryId, line2.accountId, line2.debit, line2.credit, line2.partyId, line2.costCenterId, line2.memo]
+          );
+        }
+        this.db.run("commit");
+      } catch (error) {
+        this.db.run("rollback");
+        throw error;
+      }
+      return entryId;
+    }
+    listSuppliers() {
+      return this.all(
+        `select s.*, (select coalesce(sum(cast(i.total as real)), 0) from purchase_invoices i where i.supplier_id = s.id) as invoiced
+       from suppliers s where s.deleted_at is null order by s.created_at desc`
+      ).map((row2) => ({
+        id: row2.id,
+        code: row2.code,
+        name_ar: row2.name_ar,
+        phone: row2.phone,
+        opening_balance: row2.opening_balance,
+        balance: (Number(row2.opening_balance) + Number(row2.invoiced)).toFixed(4)
+      }));
+    }
+    insertSupplier(input) {
+      const id = cryptoId();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      this.db.run(
+        `insert into suppliers (id, code, name_ar, phone, opening_balance, deleted_at, created_at)
+       values (?, ?, ?, ?, ?, null, ?)`,
+        [id, input.code, input.name_ar, input.phone, input.opening_balance, now]
+      );
+      return id;
+    }
+    updateSupplier(id, input) {
+      this.db.run("update suppliers set name_ar = ?, phone = ?, opening_balance = ? where id = ?", [
+        input.name_ar,
+        input.phone,
+        input.opening_balance,
+        id
+      ]);
+    }
+    softDeleteSupplier(id) {
+      this.db.run("update suppliers set deleted_at = ? where id = ?", [(/* @__PURE__ */ new Date()).toISOString(), id]);
+    }
+    supplierCodeTaken(code) {
+      return this.one("select id from suppliers where code = ?", [code]) !== null;
+    }
+    nextPoNo() {
+      const row2 = this.one("select count(*) as n from purchase_orders");
+      return `PO-${String(Number(row2?.n ?? 0) + 1).padStart(4, "0")}`;
+    }
+    createPo(input) {
+      const id = cryptoId();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const date = now.slice(0, 10);
+      const total = input.lines.reduce((sum, line2) => sum + Number(line2.qty) * Number(line2.unitPrice), 0).toFixed(4);
+      this.db.run("begin");
+      try {
+        this.db.run(
+          `insert into purchase_orders (id, doc_no, supplier_id, status, order_date, total, created_at)
+         values (?, ?, ?, 'draft', ?, ?, ?)`,
+          [id, this.nextPoNo(), input.supplierId, date, total, now]
+        );
+        input.lines.forEach((line2, index) => {
+          this.db.run(
+            `insert into purchase_order_lines (id, po_id, item_id, qty, unit_price, received_qty, sort_order)
+           values (?, ?, ?, ?, ?, '0.000000', ?)`,
+            [cryptoId(), id, line2.itemId, line2.qty, line2.unitPrice, index]
+          );
+        });
+        this.db.run("commit");
+      } catch (error) {
+        this.db.run("rollback");
+        throw error;
+      }
+      return id;
+    }
+    poList() {
+      return this.all(
+        `select p.id, p.doc_no, p.supplier_id, s.name_ar as supplier_name, p.status, p.order_date, p.total
+       from purchase_orders p join suppliers s on s.id = p.supplier_id
+       order by p.created_at desc`
+      );
+    }
+    poRow(id) {
+      return this.one(
+        `select p.id, p.doc_no, p.supplier_id, s.name_ar as supplier_name, p.status, p.order_date, p.total
+       from purchase_orders p join suppliers s on s.id = p.supplier_id where p.id = ?`,
+        [id]
+      );
+    }
+    poLines(poId) {
+      return this.all(
+        `select l.id, l.item_id, i.name_ar, l.qty, l.unit_price, l.received_qty
+       from purchase_order_lines l join items i on i.id = l.item_id
+       where l.po_id = ? order by l.sort_order`,
+        [poId]
+      );
+    }
+    /** استلام كمية من سطر أمر الشراء: بيدخل المخزن بحركة، وبيتحدث المستلم في السطر. */
+    receivePoLine(input) {
+      const line2 = this.one(
+        "select item_id, qty, received_qty from purchase_order_lines where id = ?",
+        [input.lineId]
+      );
+      if (!line2) throw new DomainFail("DOC_NOT_FOUND", "\u0633\u0637\u0631 \u0623\u0645\u0631 \u0627\u0644\u0634\u0631\u0627\u0621 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F");
+      const ordered = Number(line2.qty);
+      const received = Number(line2.received_qty);
+      const amount = Number(input.qty);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new DomainFail("COST_INPUT_INVALID", "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631");
+      }
+      if (received + amount > ordered + 1e-9) {
+        throw new DomainFail("OVER_RECEIPT", "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0633\u062A\u0644\u0645\u0629 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u0641\u064A \u0623\u0645\u0631 \u0627\u0644\u0634\u0631\u0627\u0621");
+      }
+      this.postStock({
+        opId: `po-receive:${input.poId}:${input.lineId}:${(received + amount).toFixed(6)}`,
+        itemId: line2.item_id,
+        kind: "in",
+        qty: amount.toFixed(6),
+        unitCost: input.unitCost,
+        reason: `\u0627\u0633\u062A\u0644\u0627\u0645 \u0623\u0645\u0631 \u0634\u0631\u0627\u0621 ${input.docNo}`
+      });
+      this.db.run("update purchase_order_lines set received_qty = ? where id = ?", [
+        (received + amount).toFixed(6),
+        input.lineId
+      ]);
+      const open = this.all(
+        "select qty, received_qty from purchase_order_lines where po_id = ?",
+        [input.poId]
+      );
+      const complete = open.every((row2) => Number(row2.received_qty) + 1e-9 >= Number(row2.qty));
+      this.db.run("update purchase_orders set status = ? where id = ?", [complete ? "received" : "partial", input.poId]);
+    }
+    poReceivedValue(poId) {
+      const rows = this.all(
+        "select received_qty as qty, unit_price from purchase_order_lines where po_id = ?",
+        [poId]
+      );
+      return rows.reduce((sum, row2) => sum + Number(row2.qty) * Number(row2.unit_price), 0).toFixed(4);
+    }
+    createPurchaseInvoice(input) {
+      const id = cryptoId();
+      this.db.run(
+        `insert into purchase_invoices (id, doc_no, po_id, supplier_id, invoice_date, net, tax, total, entry_id, created_at)
+       values (?, ?, ?, ?, ?, ?, '0.0000', ?, ?, ?)`,
+        [id, input.docNo, input.poId, input.supplierId, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), input.net, input.total, input.entryId, (/* @__PURE__ */ new Date()).toISOString()]
+      );
+      return id;
+    }
+    setPoStatus(poId, status) {
+      this.db.run("update purchase_orders set status = ? where id = ?", [status, poId]);
+    }
+    purchaseInvoices(poId) {
+      return this.all(
+        `select i.id, i.doc_no, i.po_id, s.name_ar as supplier_name, i.total, i.entry_id, i.invoice_date
+       from purchase_invoices i join suppliers s on s.id = i.supplier_id
+       ${poId ? "where i.po_id = ?" : ""} order by i.created_at desc`,
+        poId ? [poId] : []
       );
     }
   };
@@ -3521,6 +3744,386 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       lines
     });
   }
+  function buildPurchaseReceiptEntry(input, rules) {
+    const net = parseDecimal(input.net, COST_OUTPUT_SCALE, "net");
+    const tax = parseDecimal(input.purchaseTax, COST_OUTPUT_SCALE, "purchaseTax");
+    const total = parseDecimal(input.total, COST_OUTPUT_SCALE, "total");
+    if (net + tax !== total) {
+      fail("UNBALANCED_ENTRY", "\u0642\u064A\u0645\u0629 \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645 \u0645\u0634 \u0645\u062A\u0633\u0642\u0629", { net: input.net, tax: input.purchaseTax, total: input.total });
+    }
+    const lines = [
+      line(rules, "purchase_receipt", "inventory", { debit: formatDecimal(net, COST_OUTPUT_SCALE) }, {
+        memo: "\u0645\u062E\u0632\u0648\u0646 \u0645\u0633\u062A\u0644\u0645"
+      })
+    ];
+    if (tax > BigInt(0)) {
+      lines.push(
+        line(rules, "purchase_receipt", "purchase.tax", { debit: formatDecimal(tax, COST_OUTPUT_SCALE) }, {
+          memo: "\u0636\u0631\u064A\u0628\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A"
+        })
+      );
+    }
+    lines.push(
+      line(rules, "purchase_receipt", "suppliers", { credit: formatDecimal(total, COST_OUTPUT_SCALE) }, {
+        partyId: input.supplierId,
+        memo: "\u0645\u0648\u0631\u062F\u0648\u0646"
+      })
+    );
+    return buildEntry({
+      opId: `receipt:${input.receiptId}`,
+      docNo: input.docNo ?? null,
+      entryDate: input.receiptDate,
+      sourceDocType: "goods_receipt",
+      sourceDocId: input.receiptId,
+      description: "\u0642\u064A\u062F \u0627\u0633\u062A\u0644\u0627\u0645 \u0645\u0634\u062A\u0631\u064A\u0627\u062A",
+      lines
+    });
+  }
+
+  // src/purchasing.ts
+  var PURCHASE_RULES = {
+    purchase_receipt: {
+      inventory: "1304",
+      "purchase.tax": "1401",
+      suppliers: "2101"
+    }
+  };
+  var PO_STATUS = {
+    draft: "\u0645\u0633\u0648\u062F\u0629",
+    partial: "\u0645\u0633\u062A\u0644\u0645 \u062C\u0632\u0626\u064A",
+    received: "\u0645\u0633\u062A\u0644\u0645 \u0628\u0627\u0644\u0643\u0627\u0645\u0644",
+    invoiced: "\u0645\u0641\u0648\u062A\u0631"
+  };
+  function renderPurchasing(ctx) {
+    const suppliers = ctx.store.listSuppliers();
+    const orders = ctx.store.poList();
+    const wrapper = h("section", {});
+    const suppliersCard = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0645\u0648\u0631\u062F\u0648\u0646"));
+    if (suppliers.length === 0) {
+      const add = h("button", { class: "btn btn-block", type: "button" }, "+ \u0645\u0648\u0631\u062F");
+      add.addEventListener("click", () => openSupplierSheet(ctx));
+      suppliersCard.append(h("p", { class: "muted" }, "\u0645\u0641\u064A\u0634 \u0645\u0648\u0631\u062F\u064A\u0646 \u0644\u0633\u0647."), add);
+    } else {
+      const kv = h("div", { class: "kv" });
+      for (const supplier of suppliers) {
+        const row2 = h(
+          "div",
+          {},
+          h("dt", {}, `${supplier.name_ar} \xB7 ${supplier.code}`),
+          h("dd", {}, `\u0631\u0635\u064A\u062F ${money(supplier.balance)}`)
+        );
+        row2.style.cursor = "pointer";
+        row2.addEventListener("click", () => openSupplierSheet(ctx, supplier));
+        kv.append(row2);
+      }
+      suppliersCard.append(kv);
+      const add = h("button", { class: "btn btn-ghost btn-block", type: "button", style: "margin-top:10px" }, "+ \u0645\u0648\u0631\u062F");
+      add.addEventListener("click", () => openSupplierSheet(ctx));
+      suppliersCard.append(add);
+    }
+    wrapper.append(suppliersCard);
+    const ordersCard = h("div", { class: "card" }, h("h3", {}, "\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u0634\u0631\u0627\u0621"));
+    if (orders.length === 0) {
+      ordersCard.append(h("p", { class: "muted" }, "\u0645\u0641\u064A\u0634 \u0623\u0648\u0627\u0645\u0631 \u0634\u0631\u0627\u0621. \u0623\u0648\u0644 \u0623\u0645\u0631 \u0628\u064A\u0645\u0634\u064A \u0639\u0644\u0649 \u0627\u0633\u062A\u0644\u0627\u0645 \u0648\u0641\u0627\u062A\u0648\u0631\u0629."));
+    } else {
+      const list = h("ul", { class: "list" });
+      for (const order of orders) {
+        const button = h(
+          "button",
+          { class: "row", type: "button" },
+          h("span", { class: "row-avatar" }, "\u0634"),
+          h(
+            "span",
+            { class: "row-body" },
+            h("span", { class: "row-title" }, `${order.doc_no} \xB7 ${order.supplier_name}`),
+            h(
+              "span",
+              { class: "row-meta" },
+              h("span", { class: "chip chip-muted" }, order.order_date),
+              h("span", { class: "chip" }, PO_STATUS[order.status] ?? order.status)
+            )
+          ),
+          h("span", { class: "row-end" }, money(order.total), h("small", {}, "\u062C\u0646\u064A\u0647"))
+        );
+        button.addEventListener("click", () => ctx.openPo(order.id));
+        list.append(h("li", {}, button));
+      }
+      ordersCard.append(list);
+    }
+    wrapper.append(ordersCard);
+    return wrapper;
+  }
+  function openSupplierSheet(ctx, supplier) {
+    const nameInput = textInput({ value: supplier?.name_ar ?? "", placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0631\u062F" });
+    const codeInput = textInput({ value: supplier?.code ?? "", placeholder: "SUP-001" });
+    const phoneInput = textInput({ value: supplier?.phone ?? "", placeholder: "01xxxxxxxxx" });
+    const openingInput = textInput({ value: supplier?.opening_balance ?? "0", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, supplier ? "\u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" : "\u062D\u0641\u0638 \u0627\u0644\u0645\u0648\u0631\u062F");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0631\u062F", input: nameInput }),
+      field({ label: "\u0627\u0644\u0643\u0648\u062F", input: codeInput }),
+      field({ label: "\u0627\u0644\u0647\u0627\u062A\u0641", input: phoneInput }),
+      field({ label: "\u0631\u0635\u064A\u062F \u0627\u0641\u062A\u062A\u0627\u062D\u064A", input: openingInput, hint: "\u0628\u064A\u062A\u0636\u0627\u0641 \u0639\u0644\u0649 \u0631\u0635\u064A\u062F \u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631" }),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const fail2 = (message) => {
+        errorLine.textContent = message;
+        errorLine.hidden = false;
+      };
+      const name = nameInput.value.trim();
+      if (name.length < 2) return fail2("\u0627\u0643\u062A\u0628 \u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0631\u062F");
+      const code = codeInput.value.trim();
+      if (code === "") return fail2("\u0627\u0643\u062A\u0628 \u0643\u0648\u062F \u0627\u0644\u0645\u0648\u0631\u062F");
+      if (!supplier && ctx.store.supplierCodeTaken(code)) return fail2("\u0627\u0644\u0643\u0648\u062F \u0645\u0633\u062A\u062E\u062F\u0645 \u0644\u0645\u0648\u0631\u062F \u062A\u0627\u0646\u064A");
+      const opening = (openingInput.value || "0").trim() || "0";
+      if (!/^\d+(\.\d+)?$/.test(opening)) return fail2("\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645");
+      try {
+        if (supplier) {
+          ctx.store.updateSupplier(supplier.id, { name_ar: name, phone: phoneInput.value.trim(), opening_balance: Number(opening).toFixed(4) });
+        } else {
+          ctx.store.insertSupplier({ code, name_ar: name, phone: phoneInput.value.trim(), opening_balance: Number(opening).toFixed(4) });
+        }
+        await ctx.store.persist();
+      } catch (error) {
+        return fail2(errorText(error));
+      }
+      sheet.close();
+      ctx.refresh();
+      toast(supplier ? "\u0627\u0644\u0645\u0648\u0631\u062F \u0627\u062A\u0639\u062F\u0644" : "\u0627\u0644\u0645\u0648\u0631\u062F \u0627\u062A\u062D\u0641\u0638");
+    });
+    const sheet = openSheet({ title: supplier ? "\u062A\u0639\u062F\u064A\u0644 \u0645\u0648\u0631\u062F" : "\u0645\u0648\u0631\u062F \u062C\u062F\u064A\u062F", body: form, footer: h("div", {}, save) });
+  }
+  function openPoSheet(ctx) {
+    const suppliers = ctx.store.listSuppliers();
+    const materials = ctx.store.listMaterials();
+    if (suppliers.length === 0) {
+      openSheet({ title: "\u0623\u0645\u0631 \u0634\u0631\u0627\u0621", body: h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u0645\u0648\u0631\u062F \u0627\u0644\u0623\u0648\u0644.") });
+      return;
+    }
+    if (materials.length === 0) {
+      openSheet({ title: "\u0623\u0645\u0631 \u0634\u0631\u0627\u0621", body: h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u062E\u0627\u0645\u0627\u062A \u0627\u0644\u0623\u0648\u0644.") });
+      return;
+    }
+    const supplierSelect = select({
+      value: suppliers[0].id,
+      items: suppliers.map((supplier) => ({ value: supplier.id, label: `${supplier.code} \xB7 ${supplier.name_ar}` }))
+    });
+    const itemSelect = select({
+      value: materials[0].id,
+      items: materials.map((material) => ({ value: material.id, label: material.name_ar }))
+    });
+    const qtyInput = textInput({ placeholder: "50", inputmode: "decimal" });
+    const priceInput = textInput({ placeholder: "0.30", inputmode: "decimal" });
+    const lines = [];
+    const linesBox = h("div", { class: "kv" });
+    const totalLine = h("p", { class: "muted" }, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A 0.00");
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const refreshLines = () => {
+      linesBox.replaceChildren();
+      for (const line2 of lines) {
+        linesBox.append(h("div", {}, h("dt", {}, line2.label), h("dd", {}, `${qty(line2.qty)} \xD7 ${money(line2.unitPrice)}`)));
+      }
+      const total = lines.reduce((sum, line2) => sum + Number(line2.qty) * Number(line2.unitPrice), 0);
+      totalLine.textContent = `\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A ${money(total.toFixed(4))}`;
+    };
+    const addLine = h("button", { class: "btn btn-ghost btn-block", type: "button" }, "\u0623\u0636\u0641 \u0633\u0637\u0631");
+    addLine.addEventListener("click", () => {
+      errorLine.hidden = true;
+      const amount = (qtyInput.value || "").trim();
+      const price = (priceInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      if (!/^\d+(\.\d+)?$/.test(price) || Number(price) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0633\u0639\u0631 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      const material = materials.find((row2) => row2.id === itemSelect.value);
+      lines.push({
+        itemId: material.id,
+        qty: amount,
+        unitPrice: Number(price).toFixed(4),
+        label: `${material.name_ar} (${unitLabel(material.base_unit_id)})`
+      });
+      qtyInput.value = "";
+      priceInput.value = "";
+      refreshLines();
+    });
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u062D\u0641\u0638 \u0623\u0645\u0631 \u0627\u0644\u0634\u0631\u0627\u0621");
+    save.addEventListener("click", async () => {
+      if (lines.length === 0) {
+        errorLine.textContent = "\u0623\u0636\u0641 \u0633\u0637\u0631 \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644";
+        errorLine.hidden = false;
+        return;
+      }
+      const id = ctx.store.createPo({
+        supplierId: supplierSelect.value,
+        lines: lines.map((line2) => ({ itemId: line2.itemId, qty: line2.qty, unitPrice: line2.unitPrice }))
+      });
+      await ctx.store.persist();
+      sheet.close();
+      ctx.openPo(id);
+    });
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0645\u0648\u0631\u062F", input: supplierSelect }),
+      field({ label: "\u0627\u0644\u062E\u0627\u0645\u0629", input: itemSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629", input: qtyInput }),
+      field({ label: "\u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629", input: priceInput }),
+      addLine,
+      linesBox,
+      totalLine,
+      errorLine
+    );
+    const sheet = openSheet({ title: "\u0623\u0645\u0631 \u0634\u0631\u0627\u0621 \u062C\u062F\u064A\u062F", body: form, footer: h("div", {}, save) });
+  }
+  function renderPo(ctx, poId) {
+    const po = ctx.store.poRow(poId);
+    if (!po) {
+      window.location.hash = "#/purchasing";
+      return h("div", {});
+    }
+    const lines = ctx.store.poLines(poId);
+    const invoices = ctx.store.purchaseInvoices(poId);
+    const wrapper = h("section", {});
+    wrapper.append(
+      h(
+        "div",
+        { class: "card" },
+        h("h3", {}, po.doc_no),
+        h(
+          "div",
+          { class: "kv" },
+          h("div", {}, h("dt", {}, "\u0627\u0644\u0645\u0648\u0631\u062F"), h("dd", {}, po.supplier_name)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062D\u0627\u0644\u0629"), h("dd", {}, PO_STATUS[po.status] ?? po.status)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, po.order_date)),
+          h("div", {}, h("dt", {}, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u0645\u0631"), h("dd", {}, money(po.total)))
+        )
+      )
+    );
+    const linesCard = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0633\u0637\u0648\u0631 \u0648\u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645"));
+    for (const line2 of lines) {
+      const remaining = (Number(line2.qty) - Number(line2.received_qty)).toFixed(3);
+      const rowBox = h(
+        "div",
+        { class: "kv" },
+        h(
+          "div",
+          {},
+          h("dt", {}, line2.name_ar),
+          h("dd", {}, `\u0645\u0637\u0644\u0648\u0628 ${qty(line2.qty)} \xB7 \u0645\u0633\u062A\u0644\u0645 ${qty(line2.received_qty)} \xB7 \u0628\u0627\u0642\u064A ${qty(remaining)}`)
+        )
+      );
+      linesCard.append(rowBox);
+      if (Number(remaining) > 0 && po.status !== "invoiced") {
+        const receive = h("button", { class: "btn btn-ghost btn-block", type: "button", style: "margin:4px 0 10px" }, `\u0627\u0633\u062A\u0644\u0627\u0645 ${line2.name_ar}`);
+        receive.addEventListener("click", () => openReceiveSheet(ctx, po, line2, remaining));
+        linesCard.append(receive);
+      }
+    }
+    wrapper.append(linesCard);
+    const actions = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629"));
+    const received = ctx.store.poReceivedValue(poId);
+    actions.append(h("p", { class: "muted" }, `\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0633\u062A\u0644\u0645 ${money(received)}`));
+    if (invoices.length > 0) {
+      const kv = h("div", { class: "kv" });
+      for (const invoice of invoices) {
+        kv.append(
+          h("div", {}, h("dt", {}, `${invoice.doc_no} \xB7 ${invoice.invoice_date}`), h("dd", {}, money(invoice.total)))
+        );
+      }
+      actions.append(kv);
+    } else if (Number(received) > 0) {
+      const invoice = h("button", { class: "btn btn-block", type: "button" }, "\u0641\u0627\u062A\u0648\u0631\u0629 \u0634\u0631\u0627\u0621 \u0645\u0646 \u0627\u0644\u0645\u0633\u062A\u0644\u0645");
+      invoice.addEventListener("click", async () => {
+        try {
+          const entry = buildPurchaseReceiptEntry(
+            {
+              receiptId: poId,
+              docNo: po.doc_no,
+              receiptDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+              net: received,
+              purchaseTax: "0",
+              total: received,
+              supplierId: po.supplier_id
+            },
+            PURCHASE_RULES
+          );
+          const entryId = ctx.store.postEntry(entry);
+          ctx.store.createPurchaseInvoice({
+            poId,
+            supplierId: po.supplier_id,
+            docNo: `PINV-${po.doc_no.replace("PO-", "")}`,
+            net: received,
+            total: received,
+            entryId
+          });
+          ctx.store.setPoStatus(poId, "invoiced");
+          await ctx.store.persist();
+          ctx.refresh();
+          toast("\u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u0634\u0631\u0627\u0621 \u0648\u0627\u0644\u0642\u064A\u062F \u0627\u062A\u0633\u062C\u0644\u0648\u0627");
+        } catch (error) {
+          toast(errorText(error), true);
+        }
+      });
+      actions.append(invoice);
+    } else {
+      actions.append(h("p", { class: "muted" }, "\u0627\u0633\u062A\u0644\u0645 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0639\u0645\u0644 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629."));
+    }
+    wrapper.append(actions);
+    return wrapper;
+  }
+  function openReceiveSheet(ctx, po, line2, remaining) {
+    const qtyInput = textInput({ value: remaining, inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0633\u062A\u0644\u0645\u0629", input: qtyInput, hint: `\u0627\u0644\u0628\u0627\u0642\u064A ${remaining}` }),
+      h("p", { class: "muted" }, "\u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645 \u0628\u064A\u062F\u062E\u0644 \u0627\u0644\u0645\u062E\u0632\u0646 \u0628\u062D\u0631\u0643\u0629\u060C \u0648\u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629 \u0628\u064A\u0628\u0642\u0649 \u0622\u062E\u0631 \u0633\u0639\u0631 \u0634\u0631\u0627\u0621."),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const amount = (qtyInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      try {
+        ctx.store.receivePoLine({
+          poId: po.id,
+          lineId: line2.id,
+          qty: amount,
+          unitCost: line2.unit_price,
+          docNo: po.doc_no
+        });
+        await ctx.store.persist();
+      } catch (error) {
+        errorLine.textContent = errorText(error);
+        errorLine.hidden = false;
+        return;
+      }
+      sheet.close();
+      ctx.refresh();
+      toast("\u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645 \u0627\u062A\u0633\u062C\u0644 \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0646");
+    });
+    const sheet = openSheet({ title: `\u0627\u0633\u062A\u0644\u0627\u0645 ${line2.name_ar}`, body: form, footer: h("div", {}, save) });
+  }
 
   // src/ops.ts
   var ACCOUNT_NAME = {
@@ -3941,13 +4544,17 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (parts[0] === "journal") return { name: "journal" };
     if (parts[0] === "production" && parts[1]) return { name: "mo", id: parts[1] };
     if (parts[0] === "production") return { name: "production" };
+    if (parts[0] === "purchasing" && parts[1] === "po" && parts[2]) return { name: "po", id: parts[2] };
+    if (parts[0] === "purchasing") return { name: "purchasing" };
     return { name: "materials" };
   }
   function setSection(section, tabName) {
     app.dataset.section = section;
     for (const tab of Array.from(tabbar.querySelectorAll(".tab"))) {
-      if (tab.dataset.tab === tabName) tab.setAttribute("aria-current", "page");
-      else tab.removeAttribute("aria-current");
+      if (tab.dataset.tab === tabName) {
+        tab.setAttribute("aria-current", "page");
+        tab.scrollIntoView({ block: "nearest", inline: "center" });
+      } else tab.removeAttribute("aria-current");
     }
   }
   function setAction(label, onClick) {
@@ -4028,6 +4635,29 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       screen.append(renderJournal(ops()));
       return;
     }
+    if (route.name === "purchasing") {
+      titleEl.textContent = "\u0627\u0644\u0645\u0634\u062A\u0631\u064A\u0627\u062A";
+      subtitleEl.textContent = "\u0645\u0648\u0631\u062F\u0648\u0646 \u0648\u0623\u0648\u0627\u0645\u0631 \u0634\u0631\u0627\u0621 \u0648\u0627\u0633\u062A\u0644\u0627\u0645";
+      setSection("purchasing", "purchasing");
+      setAction("+ \u0623\u0645\u0631 \u0634\u0631\u0627\u0621", () => openPoSheet({ store, refresh: render, openPo }));
+      screen.append(renderPurchasing({ store, refresh: render, openPo }));
+      return;
+    }
+    if (route.name === "po") {
+      const po = store.poRow(route.id);
+      if (!po) {
+        window.location.hash = "#/purchasing";
+        return;
+      }
+      titleEl.textContent = po.doc_no;
+      subtitleEl.textContent = "\u0623\u0645\u0631 \u0634\u0631\u0627\u0621";
+      setSection("purchasing", "purchasing");
+      setAction("\u0631\u062C\u0648\u0639", () => {
+        window.location.hash = "#/purchasing";
+      });
+      screen.append(renderPo({ store, refresh: render, openPo }, route.id));
+      return;
+    }
     if (route.name === "production") {
       titleEl.textContent = "\u0627\u0644\u062A\u0635\u0646\u064A\u0639";
       subtitleEl.textContent = "\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u062A\u0635\u0646\u064A\u0639 \u0648\u0627\u0644\u062C\u0648\u062F\u0629";
@@ -4058,6 +4688,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       window.location.hash = "#/journal";
     });
     screen.append(renderEntry(ops(), route.id));
+  }
+  function openPo(id) {
+    window.location.hash = `#/purchasing/po/${id}`;
   }
   function openMo(id) {
     window.location.hash = `#/production/${id}`;
