@@ -110,9 +110,10 @@ SEC.forEach(function(sp){
       total:String(tot),subtotal:String(tot),paid:String(i<3?tot:0),remaining:String(i<3?0:tot),itemsCount:items.length,items:items,
       notes:'',createdAt:dt});
     if(i<5){
-      D['goods-receipts'].push({id:uid(),section:sp,number:'GRN-'+sp.slice(0,1).toUpperCase()+(201+i),supplier:{ar:su.name.ar},supplierId:su.id,
-        supplierName:su.name.ar,date:iso(24-i*4),receivedDate:iso(24-i*4),poNumber:'PO-'+sp.slice(0,1).toUpperCase()+(1001+i),
-        status:'received',received:true,total:String(tot),itemsCount:items.length,items:items,createdAt:iso(24-i*4)});
+      var grn='GRN-'+sp.slice(0,1).toUpperCase()+(201+i);
+      D['goods-receipts'].push({id:uid(),section:sp,number:grn,grnNumber:grn,supplier:{ar:su.name.ar},supplierId:su.id,
+        supplierName:su.name.ar,date:iso(24-i*4),receiptDate:iso(24-i*4),receivedDate:iso(24-i*4),poNumber:'PO-'+sp.slice(0,1).toUpperCase()+(1001+i),
+        status:'posted',received:true,total:String(tot),itemsCount:items.length,items:items,createdAt:iso(24-i*4)});
     }
   }
   var cus=D.customers.filter(function(x){return x.section===sp});
