@@ -3299,6 +3299,36 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }
   };
 
+  // src/dates.ts
+  function formatDate(value) {
+    if (!value) return "";
+    const [year, month, day] = value.slice(0, 10).split("-");
+    if (!year || !month || !day) return value;
+    return `${day}/${month}/${year}`;
+  }
+  function formatMonth(value) {
+    if (!value) return "";
+    const [year, month] = value.slice(0, 7).split("-");
+    if (!year || !month) return value;
+    return `${month}/${year}`;
+  }
+  function formatDateTime(value) {
+    if (!value) return "";
+    const text = value.replace("T", " ");
+    const time = text.slice(11, 16);
+    return time ? `${formatDate(text)} ${time}` : formatDate(text);
+  }
+  function parseDate(text) {
+    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((text ?? "").trim());
+    if (!match) return null;
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    const probe = new Date(Date.UTC(year, month - 1, day));
+    if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
+    return `${match[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+
   // src/manufacturing.ts
   var MO_STATUS_LABEL = {
     draft: "\u0645\u0633\u0648\u062F\u0629",
@@ -3772,7 +3802,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
             "div",
             {},
             h("dt", {}, inspection.result === "pass" ? "\u0646\u0627\u062C\u062D" : "\u0645\u0631\u0641\u0648\u0636"),
-            h("dd", {}, `${inspection.notes ?? ""} \xB7 ${inspection.inspected_at.slice(0, 16).replace("T", " ")}`)
+            h("dd", {}, `${inspection.notes ?? ""} \xB7 ${formatDateTime(inspection.inspected_at)}`)
           )
         );
       }
@@ -4215,7 +4245,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
             h(
               "span",
               { class: "row-meta" },
-              h("span", { class: "chip chip-muted" }, order.order_date),
+              h("span", { class: "chip chip-muted" }, formatDate(order.order_date)),
               h("span", { class: "chip" }, PO_STATUS[order.status] ?? order.status)
             )
           ),
@@ -4383,7 +4413,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           { class: "kv" },
           h("div", {}, h("dt", {}, "\u0627\u0644\u0645\u0648\u0631\u062F"), h("dd", {}, po.supplier_name)),
           h("div", {}, h("dt", {}, "\u0627\u0644\u062D\u0627\u0644\u0629"), h("dd", {}, PO_STATUS[po.status] ?? po.status)),
-          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, po.order_date)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, formatDate(po.order_date))),
           h("div", {}, h("dt", {}, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u0645\u0631"), h("dd", {}, money(po.total)))
         )
       )
@@ -4416,7 +4446,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       const kv = h("div", { class: "kv" });
       for (const invoice of invoices) {
         kv.append(
-          h("div", {}, h("dt", {}, `${invoice.doc_no} \xB7 ${invoice.invoice_date}`), h("dd", {}, money(invoice.total)))
+          h("div", {}, h("dt", {}, `${invoice.doc_no} \xB7 ${formatDate(invoice.invoice_date)}`), h("dd", {}, money(invoice.total)))
         );
       }
       actions.append(kv);
@@ -4602,7 +4632,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
             "span",
             { class: "row-body" },
             h("span", { class: "row-title" }, `${quote.doc_no} \xB7 ${quote.customer_name}`),
-            h("span", { class: "row-meta" }, h("span", { class: "chip chip-muted" }, quote.quote_date), h("span", { class: "chip" }, QUOTE_STATUS[quote.status] ?? quote.status))
+            h("span", { class: "row-meta" }, h("span", { class: "chip chip-muted" }, formatDate(quote.quote_date)), h("span", { class: "chip" }, QUOTE_STATUS[quote.status] ?? quote.status))
           ),
           h("span", { class: "row-end" }, money(quote.total), h("small", {}, "\u062C\u0646\u064A\u0647"))
         );
@@ -4763,7 +4793,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           { class: "kv" },
           h("div", {}, h("dt", {}, "\u0627\u0644\u0639\u0645\u064A\u0644"), h("dd", {}, quote.customer_name)),
           h("div", {}, h("dt", {}, "\u0627\u0644\u062D\u0627\u0644\u0629"), h("dd", {}, QUOTE_STATUS[quote.status] ?? quote.status)),
-          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, quote.quote_date)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, formatDate(quote.quote_date))),
           h("div", {}, h("dt", {}, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"), h("dd", {}, money(quote.total)))
         )
       )
@@ -4827,7 +4857,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         h(
           "div",
           { class: "kv" },
-          h("div", {}, h("dt", {}, "\u0627\u062A\u0641\u062A\u062D\u062A"), h("dd", {}, shift2.opened_at.slice(0, 16).replace("T", " "))),
+          h("div", {}, h("dt", {}, "\u0627\u062A\u0641\u062A\u062D\u062A"), h("dd", {}, formatDateTime(shift2.opened_at))),
           h("div", {}, h("dt", {}, "\u0646\u0642\u062F\u064A\u0629 \u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629"), h("dd", {}, money(shift2.opening_cash))),
           h("div", {}, h("dt", {}, "\u0645\u0628\u064A\u0639\u0627\u062A \u0627\u0644\u0648\u0631\u062F\u064A\u0629"), h("dd", {}, money(sales))),
           h("div", {}, h("dt", {}, "\u0627\u0644\u0645\u062A\u0648\u0642\u0639 \u0641\u064A \u0627\u0644\u062F\u0631\u062C"), h("dd", {}, money((Number(shift2.opening_cash) + Number(sales)).toFixed(4))))
@@ -4901,7 +4931,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           h(
             "div",
             {},
-            h("dt", {}, `${row2.opened_at.slice(0, 16).replace("T", " ")} \xB7 ${row2.status === "open" ? "\u0645\u0641\u062A\u0648\u062D\u0629" : "\u0645\u0642\u0641\u0648\u0644\u0629"}`),
+            h("dt", {}, `${formatDateTime(row2.opened_at)} \xB7 ${row2.status === "open" ? "\u0645\u0641\u062A\u0648\u062D\u0629" : "\u0645\u0642\u0641\u0648\u0644\u0629"}`),
             h("dd", {}, row2.status === "open" ? "\u2014" : `\u0645\u062A\u0648\u0642\u0639 ${money(row2.expected_cash ?? "0")} \xB7 \u0645\u062C\u0631\u0648\u062F ${money(row2.counted_cash ?? "0")} \xB7 \u0641\u0631\u0642 ${money(row2.difference ?? "0")}`)
           )
         );
@@ -5057,12 +5087,18 @@ create index if not exists formula_lines_version on formula_lines (version_id);
   }
   function periodBar(ctx) {
     const { from, to } = defaultPeriod();
-    const fromInput = textInput({ value: from, type: "date" });
-    const toInput = textInput({ value: to, type: "date" });
+    const fromInput = textInput({ value: formatDate(from), placeholder: "\u064A\u0648\u0645/\u0634\u0647\u0631/\u0633\u0646\u0629" });
+    const toInput = textInput({ value: formatDate(to), placeholder: "\u064A\u0648\u0645/\u0634\u0647\u0631/\u0633\u0646\u0629" });
     const apply = h("button", { class: "btn btn-ghost btn-block", type: "button" }, "\u0637\u0628\u0651\u0642 \u0627\u0644\u0641\u062A\u0631\u0629");
     apply.addEventListener("click", () => {
-      periodFrom = fromInput.value;
-      periodTo = toInput.value;
+      const parsedFrom = parseDate(fromInput.value);
+      const parsedTo = parseDate(toInput.value);
+      if (!parsedFrom || !parsedTo) {
+        window.alert("\u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0628\u0627\u0644\u0634\u0643\u0644 \u064A\u0648\u0645/\u0634\u0647\u0631/\u0633\u0646\u0629\u060C \u0645\u062B\u0627\u0644 05/12/2026");
+        return;
+      }
+      periodFrom = parsedFrom;
+      periodTo = parsedTo;
       ctx.refresh();
     });
     return h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u062A\u0631\u0629"), field({ label: "\u0645\u0646", input: fromInput }), field({ label: "\u0625\u0644\u0649", input: toInput }), apply);
@@ -5344,7 +5380,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       const list = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u062A\u0631\u0627\u062A \u0627\u0644\u0645\u0642\u0641\u0648\u0644\u0629"));
       const kv = h("div", { class: "kv" });
       for (const row2 of closedRows) {
-        kv.append(h("div", {}, h("dt", {}, row2.period), h("dd", {}, row2.closed_at.slice(0, 16).replace("T", " "))));
+        kv.append(h("div", {}, h("dt", {}, formatMonth(row2.period)), h("dd", {}, formatDateTime(row2.closed_at))));
       }
       list.append(kv);
       wrapper.append(list);
@@ -5666,7 +5702,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
             partyId: "CASH",
             costCenterId: null
           },
-          RULES
+          SALES_RULES
         );
       } catch (error) {
         return fail2(errorText(error));
@@ -5729,7 +5765,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           h(
             "span",
             { class: "row-meta" },
-            h("span", { class: "chip chip-muted" }, entry.entry_date),
+            h("span", { class: "chip chip-muted" }, formatDate(entry.entry_date)),
             h("span", { class: "chip" }, balanced ? "\u0645\u062A\u0648\u0627\u0632\u0646" : "\u063A\u064A\u0631 \u0645\u062A\u0648\u0627\u0632\u0646"),
             h("span", {}, `${entry.lines} \u0633\u0637\u0631`)
           )
@@ -5797,7 +5833,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           "div",
           { class: "kv" },
           h("div", {}, h("dt", {}, "\u0631\u0642\u0645 \u0627\u0644\u0645\u0633\u062A\u0646\u062F"), h("dd", {}, entry.doc_no ?? "-")),
-          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, entry.entry_date)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, formatDate(entry.entry_date))),
           h("div", {}, h("dt", {}, "\u0627\u0644\u0648\u0635\u0641"), h("dd", {}, entry.description ?? "-"))
         )
       ),
@@ -5815,7 +5851,8 @@ create index if not exists formula_lines_version on formula_lines (version_id);
   var actionEl = document.getElementById("topbar-action");
   var app = document.getElementById("app");
   var tabbar = document.getElementById("tabbar");
-  if (!screen || !titleEl || !subtitleEl || !actionEl || !app || !tabbar) {
+  var subtabbar = document.getElementById("subtabbar");
+  if (!screen || !titleEl || !subtitleEl || !actionEl || !app || !tabbar || !subtabbar) {
     throw new Error("\u0647\u064A\u0643\u0644 \u0627\u0644\u0635\u0641\u062D\u0629 \u0646\u0627\u0642\u0635");
   }
   var store = null;
@@ -5843,14 +5880,70 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (parts[0] === "accounting") return { name: "accounting" };
     return { name: "materials" };
   }
+  var GROUPS = [
+    {
+      id: "stock",
+      label: "\u0627\u0644\u0645\u062E\u0632\u0648\u0646",
+      sections: [
+        { tab: "materials", label: "\u0627\u0644\u0645\u0648\u0627\u062F \u0627\u0644\u062E\u0627\u0645", hash: "#/materials" },
+        { tab: "formulas", label: "\u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0627\u062A", hash: "#/formulas" },
+        { tab: "stock", label: "\u0627\u0644\u0645\u062E\u0632\u0646", hash: "#/stock" },
+        { tab: "production", label: "\u0627\u0644\u062A\u0635\u0646\u064A\u0639", hash: "#/production" }
+      ]
+    },
+    {
+      id: "sell",
+      label: "\u0627\u0644\u0628\u064A\u0639",
+      sections: [
+        { tab: "invoices", label: "\u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631", hash: "#/invoices" },
+        { tab: "sales", label: "\u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A", hash: "#/sales" },
+        { tab: "cashier", label: "\u0627\u0644\u0643\u0627\u0634\u064A\u0631", hash: "#/cashier" }
+      ]
+    },
+    {
+      id: "buy",
+      label: "\u0627\u0644\u0634\u0631\u0627\u0621",
+      sections: [{ tab: "purchasing", label: "\u0627\u0644\u0645\u0634\u062A\u0631\u064A\u0627\u062A", hash: "#/purchasing" }]
+    },
+    {
+      id: "acc",
+      label: "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A",
+      sections: [
+        { tab: "journal", label: "\u0627\u0644\u0642\u064A\u0648\u062F", hash: "#/journal" },
+        { tab: "accounts", label: "\u062F\u0644\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A", hash: "#/accounting/accounts" },
+        { tab: "accounting", label: "\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631", hash: "#/accounting" }
+      ]
+    }
+  ];
+  function renderNav(tabName) {
+    const group = GROUPS.find((item) => item.sections.some((section) => section.tab === tabName)) ?? GROUPS[0];
+    const tabs = GROUPS.map((item) => {
+      const link = h(
+        "a",
+        { class: "tab", href: item.sections[0].hash, "data-group": item.id },
+        h("span", { class: "tab-dot", "aria-hidden": "true" }),
+        h("span", {}, item.label)
+      );
+      if (item.id === group.id) link.setAttribute("aria-current", "page");
+      return link;
+    });
+    tabbar.replaceChildren(...tabs);
+    if (group.sections.length > 1) {
+      subtabbar.hidden = false;
+      const subs = group.sections.map((section) => {
+        const link = h("a", { class: "subtab", href: section.hash, "data-tab": section.tab }, section.label);
+        if (section.tab === tabName) link.setAttribute("aria-current", "page");
+        return link;
+      });
+      subtabbar.replaceChildren(...subs);
+    } else {
+      subtabbar.hidden = true;
+      subtabbar.replaceChildren();
+    }
+  }
   function setSection(section, tabName) {
     app.dataset.section = section;
-    for (const tab of Array.from(tabbar.querySelectorAll(".tab"))) {
-      if (tab.dataset.tab === tabName) {
-        tab.setAttribute("aria-current", "page");
-        tab.scrollIntoView({ block: "nearest", inline: "center" });
-      } else tab.removeAttribute("aria-current");
-    }
+    renderNav(tabName);
   }
   function setAction(label, onClick) {
     actionEl.hidden = label === null;
@@ -5950,7 +6043,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       };
       titleEl.textContent = titles[route.view] ?? "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A";
       subtitleEl.textContent = "\u0645\u0646 \u0627\u0644\u0642\u064A\u0648\u062F \u0627\u0644\u0645\u0631\u062D\u0651\u0644\u0629";
-      setSection("accounting", "accounting");
+      setSection("accounting", route.view === "accounts" ? "accounts" : "accounting");
       setAction("\u0631\u062C\u0648\u0639", () => {
         window.location.hash = "#/accounting";
       });

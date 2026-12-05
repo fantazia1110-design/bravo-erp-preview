@@ -20,6 +20,8 @@
         <button id="topbar-action" class="topbar-action" type="button" hidden></button>
       </header>
 
+      <nav class="subtabbar" id="subtabbar" aria-label="أقسام المجموعة" hidden></nav>
+
       <main id="screen" class="screen" aria-live="polite">
         <div class="boot">
           <span class="spinner" aria-hidden="true"></span>
@@ -27,48 +29,7 @@
         </div>
       </main>
 
-      <nav class="tabbar" id="tabbar" aria-label="الأقسام">
-        <a class="tab" href="#/materials" data-tab="materials">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>المواد الخام</span>
-        </a>
-        <a class="tab" href="#/formulas" data-tab="formulas">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>التركيبات</span>
-        </a>
-        <a class="tab" href="#/stock" data-tab="stock">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>المخزن</span>
-        </a>
-        <a class="tab" href="#/invoices" data-tab="invoices">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>الفواتير</span>
-        </a>
-        <a class="tab" href="#/sales" data-tab="sales">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>المبيعات</span>
-        </a>
-        <a class="tab" href="#/cashier" data-tab="cashier">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>الكاشير</span>
-        </a>
-        <a class="tab" href="#/purchasing" data-tab="purchasing">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>المشتريات</span>
-        </a>
-        <a class="tab" href="#/production" data-tab="production">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>التصنيع</span>
-        </a>
-        <a class="tab" href="#/accounting" data-tab="accounting">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>الحسابات</span>
-        </a>
-        <a class="tab" href="#/journal" data-tab="journal">
-          <span class="tab-dot" aria-hidden="true"></span>
-          <span>القيود</span>
-        </a>
-      </nav>
+      <nav class="tabbar" id="tabbar" aria-label="المجموعات"></nav>
 
       <div id="sheet-root"></div>
       <div id="toast-root" class="toast-root" aria-live="assertive"></div>
