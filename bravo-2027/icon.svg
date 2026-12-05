@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="برافو">
+  <rect width="192" height="192" rx="42" fill="#2563eb" />
+  <path d="M96 36c22 26 34 44 34 62a34 34 0 1 1-68 0c0-18 12-36 34-62z" fill="#ffffff" opacity="0.95" />
+  <circle cx="96" cy="104" r="13" fill="#2563eb" />
+</svg>
