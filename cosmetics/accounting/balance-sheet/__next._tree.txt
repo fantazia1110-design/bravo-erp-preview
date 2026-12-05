@@ -17,10 +17,10 @@
 :HL["/bravo-erp-preview/_next/static/css/57e49db01db67f53.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f3aa6c1299d1897f.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/d8eccd4f1d18de00.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/f815ffbd501258fb.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/a4cdfa484b2432a8.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/acf2163c59f6b2fe.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/a492e7a3debf597b.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/a0fb8f7c6e7100e3.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/1df228d258cfe868.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"accounting","param":null,"prefetchHints":0,"slots":{"children":{"name":"balance-sheet","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"UTwbs46u7V50wtSgtiahP"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"accounting","param":null,"prefetchHints":0,"slots":{"children":{"name":"balance-sheet","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"-xff_hmZOSlGsEHtMyAvb"}
