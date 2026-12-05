@@ -3,8 +3,8 @@
 3:I[32765,["8500","static/chunks/8500-f62a38ff68ab7f42.js","1991","static/chunks/1991-1316cffca8cf5d77.js","1287","static/chunks/1287-a656ed1459c0f7aa.js","8529","static/chunks/8529-710ad5e2307b7e18.js","1765","static/chunks/1765-06e769c51fc30aab.js","8406","static/chunks/8406-91f3ed387e0ab691.js","4735","static/chunks/4735-da4a86c740147e6c.js","913","static/chunks/913-8356063265c7ae01.js","6000","static/chunks/6000-7161f8ac5a9b2309.js","6253","static/chunks/app/design-system/page-89cfc7617de32905.js"],"default"]
 6:I[90484,[],"OutletBoundary"]
 7:"$Sreact.suspense"
-:HL["/bravo-erp-preview/_next/static/css/47a7350a4bc7dc0e.css","style"]
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/47a7350a4bc7dc0e.css","precedence":"next"}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"ic-YavcErqwgATrOp4HHG"}
+:HL["/bravo-erp-preview/_next/static/css/c41e8d4a2ea67acc.css","style"]
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/c41e8d4a2ea67acc.css","precedence":"next"}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"rx_mjD0-vCJoJ5goxCUs8"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null
