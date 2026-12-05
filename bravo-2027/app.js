@@ -709,6 +709,19 @@ create table if not exists sales_invoice_lines (
   line_total text not null
 );
 
+create table if not exists cost_centers (
+  id text primary key,
+  code text not null unique,
+  name_ar text not null
+);
+
+create table if not exists period_closings (
+  id text primary key,
+  period text not null unique,
+  closed_at text not null,
+  entry_id text not null
+);
+
 create index if not exists items_kind_active on items (item_kind, is_active);
 create index if not exists journal_lines_entry on journal_lines (entry_id);
 create index if not exists stock_movements_item on stock_movements (item_id, created_at);
@@ -1308,6 +1321,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     postEntry(entry) {
       const existing = this.one("select id from journal_entries where op_id = ?", [entry.opId]);
       if (existing) return existing.id;
+      if (this.isPeriodClosed(entry.entryDate)) {
+        throw new DomainFail("PERIOD_CLOSED", "\u0627\u0644\u0641\u062A\u0631\u0629 \u062F\u064A \u0645\u0642\u0641\u0648\u0644\u0629\u060C \u0645\u064A\u0646\u0641\u0639\u0634 \u064A\u062A\u0631\u062D\u0644 \u0641\u064A\u0647\u0627 \u0642\u064A\u062F \u062C\u062F\u064A\u062F");
+      }
       const entryId = cryptoId();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       this.db.run("begin");
@@ -1494,6 +1510,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     ensureSalesColumns() {
       this.ensureColumn("sales_invoices", "customer_id", "text");
       this.ensureColumn("sales_invoices", "shift_id", "text");
+      this.ensureColumn("journal_entries", "reversal_of", "text");
+      this.ensureColumn("journal_entries", "reversed_by", "text");
+      this.seedCostCenters();
     }
     listCustomers() {
       return this.all(
@@ -1682,6 +1701,67 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         `select l.item_id, i.name_ar, l.qty, l.unit_price, l.line_total
        from sales_invoice_lines l join items i on i.id = l.item_id where l.invoice_id = ?`,
         [invoiceId]
+      );
+    }
+    seedCostCenters() {
+      const centres = [
+        { code: "CC-PROD", name_ar: "\u0627\u0644\u0625\u0646\u062A\u0627\u062C" },
+        { code: "CC-DIST", name_ar: "\u0627\u0644\u062A\u0648\u0632\u064A\u0639" },
+        { code: "CC-ADMIN", name_ar: "\u0627\u0644\u0625\u062F\u0627\u0631\u0629" }
+      ];
+      for (const centre of centres) {
+        const exists = this.one("select id from cost_centers where code = ?", [centre.code]);
+        if (!exists) {
+          this.db.run("insert into cost_centers (id, code, name_ar) values (?, ?, ?)", [cryptoId(), centre.code, centre.name_ar]);
+        }
+      }
+    }
+    costCenters() {
+      return this.all("select id, code, name_ar from cost_centers order by code");
+    }
+    isPeriodClosed(date) {
+      const period = date.slice(0, 7);
+      return this.one("select id from period_closings where period = ?", [period]) !== null;
+    }
+    closedPeriods() {
+      return this.all("select period, closed_at, entry_id from period_closings order by period desc");
+    }
+    recordPeriodClosing(period, entryId) {
+      this.db.run("insert into period_closings (id, period, closed_at, entry_id) values (?, ?, ?, ?)", [
+        cryptoId(),
+        period,
+        (/* @__PURE__ */ new Date()).toISOString(),
+        entryId
+      ]);
+    }
+    markEntryReversed(entryId, reversalEntryId) {
+      this.db.run("update journal_entries set status = ?, reversed_by = ? where id = ?", [
+        "reversed",
+        reversalEntryId,
+        entryId
+      ]);
+    }
+    entryRow(entryId) {
+      return this.one("select * from journal_entries where id = ?", [entryId]);
+    }
+    /** سطور القيود للتقارير، بأرقام دقيقة من غير تجميع في SQL. */
+    ledgerLines(from, to) {
+      const where = [];
+      const params = [];
+      if (from) {
+        where.push("e.entry_date >= ?");
+        params.push(from);
+      }
+      if (to) {
+        where.push("e.entry_date <= ?");
+        params.push(to);
+      }
+      return this.all(
+        `select l.entry_id, e.entry_date, e.status, l.account_id, l.debit, l.credit, l.cost_center_id, e.source_doc_type
+       from journal_lines l join journal_entries e on e.id = l.entry_id
+       ${where.length > 0 ? `where ${where.join(" and ")}` : ""}
+       order by e.entry_date`,
+        params
       );
     }
   };
@@ -4932,6 +5012,404 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     const sheet = openSheet({ title: "\u0645\u0631\u062A\u062C\u0639 \u0628\u064A\u0639", body: form, footer: h("div", {}, save) });
   }
 
+  // src/accounting.ts
+  var CHART = [
+    { code: "1101", name_ar: "\u0639\u0645\u0644\u0627\u0621", type: "asset" },
+    { code: "1301", name_ar: "\u0645\u062E\u0632\u0648\u0646 \u0645\u0646\u062A\u062C \u062A\u0627\u0645", type: "asset" },
+    { code: "1304", name_ar: "\u0645\u062E\u0632\u0648\u0646 \u062E\u0627\u0645\u0627\u062A", type: "asset" },
+    { code: "1401", name_ar: "\u0636\u0631\u064A\u0628\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A", type: "asset" },
+    { code: "2101", name_ar: "\u0645\u0648\u0631\u062F\u0648\u0646", type: "liability" },
+    { code: "3201", name_ar: "\u0623\u0631\u0628\u0627\u062D \u0645\u062D\u062A\u062C\u0632\u0629", type: "equity" },
+    { code: "4101", name_ar: "\u0625\u064A\u0631\u0627\u062F\u0627\u062A \u0645\u0628\u064A\u0639\u0627\u062A", type: "revenue" },
+    { code: "5101", name_ar: "\u062A\u0643\u0644\u0641\u0629 \u0645\u0628\u064A\u0639\u0627\u062A", type: "expense" },
+    { code: "5901", name_ar: "\u0641\u0631\u0648\u0642 \u062A\u0642\u0631\u064A\u0628", type: "expense" }
+  ];
+  var TYPE_LABEL = {
+    asset: "\u0623\u0635\u0648\u0644",
+    liability: "\u0627\u0644\u062A\u0632\u0627\u0645\u0627\u062A",
+    equity: "\u062D\u0642\u0648\u0642 \u0645\u0644\u0643\u064A\u0629",
+    revenue: "\u0625\u064A\u0631\u0627\u062F\u0627\u062A",
+    expense: "\u0645\u0635\u0631\u0648\u0641\u0627\u062A"
+  };
+  function toMinor(value) {
+    return Math.round(Number(value ?? "0") * 1e4);
+  }
+  function fromMinor(value) {
+    return (value / 1e4).toFixed(4);
+  }
+  function totalsByAccount(store2, from, to, opts = {}) {
+    const map = /* @__PURE__ */ new Map();
+    for (const line2 of store2.ledgerLines(from, to)) {
+      if (opts.excludeClosing && line2.source_doc_type === "period_closing") continue;
+      const current = map.get(line2.account_id) ?? { debit: 0, credit: 0, balance: 0 };
+      current.debit += toMinor(line2.debit);
+      current.credit += toMinor(line2.credit);
+      current.balance = current.debit - current.credit;
+      map.set(line2.account_id, current);
+    }
+    return map;
+  }
+  var periodFrom = "";
+  var periodTo = "";
+  function defaultPeriod() {
+    const now = /* @__PURE__ */ new Date();
+    return { from: periodFrom || `${now.toISOString().slice(0, 7)}-01`, to: periodTo || now.toISOString().slice(0, 10) };
+  }
+  function periodBar(ctx) {
+    const { from, to } = defaultPeriod();
+    const fromInput = textInput({ value: from, type: "date" });
+    const toInput = textInput({ value: to, type: "date" });
+    const apply = h("button", { class: "btn btn-ghost btn-block", type: "button" }, "\u0637\u0628\u0651\u0642 \u0627\u0644\u0641\u062A\u0631\u0629");
+    apply.addEventListener("click", () => {
+      periodFrom = fromInput.value;
+      periodTo = toInput.value;
+      ctx.refresh();
+    });
+    return h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u062A\u0631\u0629"), field({ label: "\u0645\u0646", input: fromInput }), field({ label: "\u0625\u0644\u0649", input: toInput }), apply);
+  }
+  function renderAccounting(ctx) {
+    const { from, to } = defaultPeriod();
+    const totals = totalsByAccount(ctx.store, from, to, { excludeClosing: true });
+    const wrapper = h("section", {});
+    wrapper.append(periodBar(ctx));
+    const hub = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631"));
+    const links = [
+      { label: "\u062F\u0644\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0627\u0644\u0623\u0631\u0635\u062F\u0629", hash: "#/accounting/accounts" },
+      { label: "\u0645\u064A\u0632\u0627\u0646 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629", hash: "#/accounting/trial" },
+      { label: "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062F\u062E\u0644", hash: "#/accounting/income" },
+      { label: "\u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u0627\u0644\u0639\u0645\u0648\u0645\u064A\u0629", hash: "#/accounting/balance" },
+      { label: "\u0645\u0631\u0627\u0643\u0632 \u0627\u0644\u062A\u0643\u0644\u0641\u0629", hash: "#/accounting/centers" },
+      { label: "\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0641\u062A\u0631\u0629", hash: "#/accounting/closing" }
+    ];
+    for (const link of links) {
+      const button = h("button", { class: "btn btn-block", type: "button", style: "margin-bottom:8px" }, link.label);
+      button.addEventListener("click", () => ctx.navigate(link.hash));
+      hub.append(button);
+    }
+    wrapper.append(hub);
+    const revenue = CHART.filter((a) => a.type === "revenue").reduce((sum, a) => sum + (totals.get(a.code)?.balance ?? 0), 0);
+    const expense = CHART.filter((a) => a.type === "expense").reduce((sum, a) => sum + (totals.get(a.code)?.balance ?? 0), 0);
+    const quick = h("div", { class: "card" }, h("h3", {}, "\u0645\u0644\u062E\u0635 \u0627\u0644\u0641\u062A\u0631\u0629"));
+    quick.append(
+      h(
+        "div",
+        { class: "kv" },
+        h("div", {}, h("dt", {}, "\u0625\u064A\u0631\u0627\u062F\u0627\u062A"), h("dd", {}, money(fromMinor(-revenue)))),
+        h("div", {}, h("dt", {}, "\u0645\u0635\u0631\u0648\u0641\u0627\u062A"), h("dd", {}, money(fromMinor(expense)))),
+        h("div", {}, h("dt", {}, "\u0635\u0627\u0641\u064A \u0627\u0644\u0631\u0628\u062D"), h("dd", {}, money(fromMinor(-revenue - expense))))
+      )
+    );
+    wrapper.append(quick);
+    return wrapper;
+  }
+  function renderAccounts(ctx) {
+    const { from, to } = defaultPeriod();
+    const totals = totalsByAccount(ctx.store, from, to);
+    const wrapper = h("section", {});
+    wrapper.append(periodBar(ctx));
+    const card = h("div", { class: "card" }, h("h3", {}, "\u062F\u0644\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A"));
+    const kv = h("div", { class: "kv" });
+    for (const account of CHART) {
+      const row2 = totals.get(account.code) ?? { debit: 0, credit: 0, balance: 0 };
+      const side = account.type === "revenue" || account.type === "liability" || account.type === "equity" ? fromMinor(-row2.balance) : fromMinor(row2.balance);
+      kv.append(h("div", {}, h("dt", {}, `${account.name_ar} \xB7 ${account.code}`), h("dd", {}, `${money(side)} \xB7 ${TYPE_LABEL[account.type]}`)));
+    }
+    card.append(kv);
+    wrapper.append(card);
+    return wrapper;
+  }
+  function renderTrial(ctx) {
+    const { from, to } = defaultPeriod();
+    const totals = totalsByAccount(ctx.store, from, to);
+    const wrapper = h("section", {});
+    wrapper.append(periodBar(ctx));
+    const card = h("div", { class: "card" }, h("h3", {}, "\u0645\u064A\u0632\u0627\u0646 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629"));
+    const kv = h("div", { class: "kv" });
+    let debit = 0;
+    let credit = 0;
+    for (const account of CHART) {
+      const row2 = totals.get(account.code);
+      if (!row2 || row2.debit === 0 && row2.credit === 0) continue;
+      debit += row2.debit;
+      credit += row2.credit;
+      kv.append(h("div", {}, h("dt", {}, `${account.name_ar} \xB7 ${account.code}`), h("dd", {}, `\u0645\u062F\u064A\u0646 ${money(fromMinor(row2.debit))} \xB7 \u062F\u0627\u0626\u0646 ${money(fromMinor(row2.credit))}`)));
+    }
+    card.append(kv);
+    const balanced = debit === credit;
+    card.append(
+      h(
+        "div",
+        { class: balanced ? "total-bar good" : "total-bar bad", style: "margin-top:12px" },
+        h("span", {}, balanced ? "\u0627\u0644\u0645\u064A\u0632\u0627\u0646 \u0645\u062A\u0648\u0627\u0632\u0646" : "\u0627\u0644\u0645\u064A\u0632\u0627\u0646 \u0645\u0634 \u0645\u062A\u0648\u0627\u0632\u0646"),
+        h("span", {}, `${money(fromMinor(debit))} = ${money(fromMinor(credit))}`)
+      )
+    );
+    wrapper.append(card);
+    return wrapper;
+  }
+  function renderIncome(ctx) {
+    const { from, to } = defaultPeriod();
+    const totals = totalsByAccount(ctx.store, from, to, { excludeClosing: true });
+    const wrapper = h("section", {});
+    wrapper.append(periodBar(ctx));
+    const card = h("div", { class: "card" }, h("h3", {}, "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062F\u062E\u0644"));
+    const kv = h("div", { class: "kv" });
+    let revenue = 0;
+    let expense = 0;
+    for (const account of CHART) {
+      const row2 = totals.get(account.code);
+      if (!row2) continue;
+      if (account.type === "revenue") {
+        const value = -row2.balance;
+        if (value === 0) continue;
+        revenue += value;
+        kv.append(h("div", {}, h("dt", {}, account.name_ar), h("dd", {}, money(fromMinor(value)))));
+      }
+    }
+    for (const account of CHART) {
+      const row2 = totals.get(account.code);
+      if (!row2) continue;
+      if (account.type === "expense") {
+        const value = row2.balance;
+        if (value === 0) continue;
+        expense += value;
+        kv.append(h("div", {}, h("dt", {}, account.name_ar), h("dd", {}, money(fromMinor(value)))));
+      }
+    }
+    card.append(kv);
+    card.append(h("div", { class: "total-bar good", style: "margin-top:12px" }, h("span", {}, "\u0635\u0627\u0641\u064A \u0627\u0644\u0631\u0628\u062D"), h("span", {}, money(fromMinor(revenue - expense)))));
+    wrapper.append(card);
+    return wrapper;
+  }
+  function renderBalanceSheet(ctx) {
+    const { from, to } = defaultPeriod();
+    const totals = totalsByAccount(ctx.store, from, to);
+    const wrapper = h("section", {});
+    wrapper.append(periodBar(ctx));
+    let assets = 0;
+    let liabilities = 0;
+    let equity = 0;
+    let profit = 0;
+    const card = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u0627\u0644\u0639\u0645\u0648\u0645\u064A\u0629"));
+    const kv = h("div", { class: "kv" });
+    for (const account of CHART) {
+      const row2 = totals.get(account.code);
+      if (!row2) continue;
+      if (account.type === "asset") {
+        assets += row2.balance;
+        kv.append(h("div", {}, h("dt", {}, `${account.name_ar} \xB7 \u0623\u0635\u0644`), h("dd", {}, money(fromMinor(row2.balance)))));
+      } else if (account.type === "liability") {
+        liabilities += -row2.balance;
+        kv.append(h("div", {}, h("dt", {}, `${account.name_ar} \xB7 \u0627\u0644\u062A\u0632\u0627\u0645`), h("dd", {}, money(fromMinor(-row2.balance)))));
+      } else if (account.type === "equity") {
+        equity += -row2.balance;
+        kv.append(h("div", {}, h("dt", {}, `${account.name_ar} \xB7 \u062D\u0642\u0648\u0642`), h("dd", {}, money(fromMinor(-row2.balance)))));
+      } else if (account.type === "revenue") {
+        profit += -row2.balance;
+      } else if (account.type === "expense") {
+        profit -= row2.balance;
+      }
+    }
+    kv.append(h("div", {}, h("dt", {}, "\u0635\u0627\u0641\u064A \u0631\u0628\u062D \u0627\u0644\u0641\u062A\u0631\u0629"), h("dd", {}, money(fromMinor(profit)))));
+    card.append(kv);
+    const right = liabilities + equity + profit;
+    const balanced = assets === right;
+    card.append(
+      h(
+        "div",
+        { class: balanced ? "total-bar good" : "total-bar bad", style: "margin-top:12px" },
+        h("span", {}, balanced ? "\u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u0645\u062A\u0648\u0627\u0632\u0646\u0629" : "\u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u0645\u0634 \u0645\u062A\u0648\u0627\u0632\u0646\u0629"),
+        h("span", {}, `${money(fromMinor(assets))} = ${money(fromMinor(right))}`)
+      )
+    );
+    wrapper.append(card);
+    return wrapper;
+  }
+  function renderCenters(ctx) {
+    const { from, to } = defaultPeriod();
+    const wrapper = h("section", {});
+    wrapper.append(periodBar(ctx));
+    const lines = ctx.store.ledgerLines(from, to).filter((line2) => line2.source_doc_type !== "period_closing");
+    const byCenter = /* @__PURE__ */ new Map();
+    let unassigned = 0;
+    for (const line2 of lines) {
+      const amount = toMinor(line2.debit) - toMinor(line2.credit);
+      if (!line2.cost_center_id) {
+        unassigned += amount;
+        continue;
+      }
+      byCenter.set(line2.cost_center_id, (byCenter.get(line2.cost_center_id) ?? 0) + amount);
+    }
+    const card = h("div", { class: "card" }, h("h3", {}, "\u0645\u0631\u0627\u0643\u0632 \u0627\u0644\u062A\u0643\u0644\u0641\u0629"));
+    const kv = h("div", { class: "kv" });
+    for (const centre of ctx.store.costCenters()) {
+      kv.append(h("div", {}, h("dt", {}, `${centre.name_ar} \xB7 ${centre.code}`), h("dd", {}, money(fromMinor(byCenter.get(centre.id) ?? 0)))));
+    }
+    kv.append(h("div", {}, h("dt", {}, "\u0645\u0646 \u063A\u064A\u0631 \u0645\u0631\u0643\u0632"), h("dd", {}, money(fromMinor(unassigned)))));
+    card.append(kv);
+    card.append(h("p", { class: "muted" }, "\u0627\u0644\u0645\u0631\u0643\u0632 \u0628\u064A\u062A\u062D\u062F\u062F \u0648\u0642\u062A \u0627\u0644\u0628\u064A\u0639 \u0645\u0646 \u0627\u0644\u0643\u0627\u0634\u064A\u0631."));
+    wrapper.append(card);
+    return wrapper;
+  }
+  function renderClosing(ctx) {
+    const wrapper = h("section", {});
+    const closedRows = ctx.store.closedPeriods();
+    const closed = closedRows.map((row2) => row2.period);
+    const card = h("div", { class: "card" }, h("h3", {}, "\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0641\u062A\u0631\u0629"));
+    const monthInput = textInput({ value: (/* @__PURE__ */ new Date()).toISOString().slice(0, 7), placeholder: "2026-12" });
+    const closeButton = h("button", { class: "btn btn-block", type: "button" }, "\u0627\u0642\u0641\u0644 \u0627\u0644\u0641\u062A\u0631\u0629");
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    closeButton.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const period = (monthInput.value || "").trim();
+      if (!/^\d{4}-\d{2}$/.test(period)) {
+        errorLine.textContent = "\u0627\u0643\u062A\u0628 \u0627\u0644\u0634\u0647\u0631 \u0628\u0627\u0644\u0634\u0643\u0644 2026-12";
+        errorLine.hidden = false;
+        return;
+      }
+      if (closed.includes(period)) {
+        errorLine.textContent = "\u0627\u0644\u0641\u062A\u0631\u0629 \u062F\u064A \u0645\u0642\u0641\u0648\u0644\u0629 \u0628\u0627\u0644\u0641\u0639\u0644";
+        errorLine.hidden = false;
+        return;
+      }
+      try {
+        const totals = totalsByAccount(ctx.store, `${period}-01`, `${period}-31`);
+        const lines = [];
+        let net = 0;
+        for (const account of CHART) {
+          const row2 = totals.get(account.code);
+          if (!row2) continue;
+          if (account.type === "revenue" && row2.balance !== 0) {
+            const amount = -row2.balance;
+            lines.push({
+              accountId: account.code,
+              debit: amount > 0 ? fromMinor(amount) : "0.0000",
+              credit: amount > 0 ? "0.0000" : fromMinor(-amount),
+              partyId: null,
+              costCenterId: null,
+              memo: "\u0625\u0642\u0641\u0627\u0644 \u0625\u064A\u0631\u0627\u062F\u0627\u062A"
+            });
+            net += row2.balance;
+          }
+          if (account.type === "expense" && row2.balance !== 0) {
+            const amount = row2.balance;
+            lines.push({
+              accountId: account.code,
+              debit: amount > 0 ? "0.0000" : fromMinor(-amount),
+              credit: amount > 0 ? fromMinor(amount) : "0.0000",
+              partyId: null,
+              costCenterId: null,
+              memo: "\u0625\u0642\u0641\u0627\u0644 \u0645\u0635\u0631\u0648\u0641\u0627\u062A"
+            });
+            net += row2.balance;
+          }
+        }
+        if (lines.length === 0) {
+          errorLine.textContent = "\u0645\u0641\u064A\u0634 \u0625\u064A\u0631\u0627\u062F\u0627\u062A \u0623\u0648 \u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0641\u064A \u0627\u0644\u0641\u062A\u0631\u0629 \u062F\u064A";
+          errorLine.hidden = false;
+          return;
+        }
+        if (net < 0) {
+          lines.push({ accountId: "3201", debit: "0.0000", credit: fromMinor(-net), partyId: null, costCenterId: null, memo: "\u0635\u0627\u0641\u064A \u0631\u0628\u062D \u0627\u0644\u0641\u062A\u0631\u0629" });
+        } else if (net > 0) {
+          lines.push({ accountId: "3201", debit: fromMinor(net), credit: "0.0000", partyId: null, costCenterId: null, memo: "\u0635\u0627\u0641\u064A \u062E\u0633\u0627\u0631\u0629 \u0627\u0644\u0641\u062A\u0631\u0629" });
+        }
+        const [year, month] = period.split("-").map((part) => Number(part));
+        const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+        const monthEnd = `${period}-${String(lastDay).padStart(2, "0")}`;
+        const entry = buildEntry({
+          opId: `period-close:${period}`,
+          docNo: `CLOSE-${period}`,
+          entryDate: monthEnd <= today2 ? monthEnd : today2,
+          sourceDocType: "period_closing",
+          sourceDocId: period,
+          description: `\u0625\u0642\u0641\u0627\u0644 \u0641\u062A\u0631\u0629 ${period}`,
+          lines
+        });
+        const entryId = ctx.store.postEntry(entry);
+        ctx.store.recordPeriodClosing(period, entryId);
+        await ctx.store.persist();
+        ctx.refresh();
+        toast(`\u0627\u0644\u0641\u062A\u0631\u0629 ${period} \u0627\u062A\u0642\u0641\u0644\u062A`);
+      } catch (error) {
+        errorLine.textContent = errorText(error);
+        errorLine.hidden = false;
+      }
+    });
+    card.append(field({ label: "\u0627\u0644\u0634\u0647\u0631", input: monthInput, hint: "\u0627\u0644\u0634\u0643\u0644 2026-12" }), closeButton, errorLine);
+    wrapper.append(card);
+    if (closed.length > 0) {
+      const list = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u062A\u0631\u0627\u062A \u0627\u0644\u0645\u0642\u0641\u0648\u0644\u0629"));
+      const kv = h("div", { class: "kv" });
+      for (const row2 of closedRows) {
+        kv.append(h("div", {}, h("dt", {}, row2.period), h("dd", {}, row2.closed_at.slice(0, 16).replace("T", " "))));
+      }
+      list.append(kv);
+      wrapper.append(list);
+    }
+    return wrapper;
+  }
+  function openReversalSheet(ctx, entryId, after) {
+    const reasonInput = textInput({ placeholder: "\u0633\u0628\u0628 \u0627\u0644\u0639\u0643\u0633" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block btn-danger", type: "button" }, "\u0627\u0639\u0643\u0633 \u0627\u0644\u0642\u064A\u062F");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0633\u0628\u0628", input: reasonInput, hint: "\u0645\u0637\u0644\u0648\u0628\u060C \u0648\u0628\u064A\u062A\u0643\u062A\u0628 \u0639\u0644\u0649 \u0642\u064A\u062F \u0627\u0644\u0639\u0643\u0633" }),
+      h("p", { class: "muted" }, "\u0627\u0644\u0642\u064A\u062F \u0627\u0644\u0623\u0635\u0644\u064A \u0628\u064A\u0641\u0636\u0644 \u0632\u064A \u0645\u0627 \u0647\u0648\u060C \u0648\u0627\u0644\u0639\u0643\u0633 \u0628\u064A\u062A\u0631\u062D\u0644 \u0628\u0642\u064A\u062F \u062C\u062F\u064A\u062F."),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const reason = (reasonInput.value || "").trim();
+      if (reason.length < 3) {
+        errorLine.textContent = "\u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0627\u0644\u0639\u0643\u0633";
+        errorLine.hidden = false;
+        return;
+      }
+      const original = ctx.store.entryRow(entryId);
+      if (!original) {
+        errorLine.textContent = "\u0627\u0644\u0642\u064A\u062F \u0645\u0634 \u0645\u0648\u062C\u0648\u062F";
+        errorLine.hidden = false;
+        return;
+      }
+      const lines = ctx.store.entryLines(entryId);
+      try {
+        const entry = buildEntry({
+          opId: `reversal:${entryId}`,
+          docNo: original.doc_no,
+          entryDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+          sourceDocType: "reversal",
+          sourceDocId: entryId,
+          description: `\u0639\u0643\u0633 \u0642\u064A\u062F: ${reason}`,
+          lines: lines.map((line2) => ({
+            accountId: line2.account_id,
+            debit: line2.credit,
+            credit: line2.debit,
+            partyId: null,
+            costCenterId: null,
+            memo: reason
+          }))
+        });
+        const reversalId = ctx.store.postEntry(entry);
+        ctx.store.markEntryReversed(entryId, reversalId);
+        await ctx.store.persist();
+        sheet.close();
+        ctx.refresh();
+        after();
+        toast("\u0627\u0644\u0642\u064A\u062F \u0627\u062A\u0639\u0643\u0633 \u0628\u0642\u064A\u062F \u062C\u062F\u064A\u062F");
+      } catch (error) {
+        errorLine.textContent = errorText(error);
+        errorLine.hidden = false;
+      }
+    });
+    const sheet = openSheet({ title: "\u0639\u0643\u0633 \u0642\u064A\u062F", body: form, footer: h("div", {}, save) });
+  }
+
   // src/ops.ts
   function newOpId(prefix) {
     const c = globalThis.crypto;
@@ -5292,6 +5770,16 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       h("div", {}, h("dt", {}, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062F\u0627\u0626\u0646"), h("dd", {}, money(credit)))
     );
     card.append(table);
+    const statusRow = entry.status === "reversed" ? h("p", { class: "muted" }, "\u0627\u0644\u0642\u064A\u062F \u062F\u0647 \u0627\u062A\u0639\u0643\u0633 \u0628\u0642\u064A\u062F \u062A\u0627\u0646\u064A") : null;
+    const reverseButton = entry.status === "posted" ? (() => {
+      const button = h("button", { class: "btn btn-ghost btn-block", type: "button", style: "margin-top:10px" }, "\u0627\u0639\u0643\u0633 \u0627\u0644\u0642\u064A\u062F");
+      button.addEventListener(
+        "click",
+        () => openReversalSheet({ store: ctx.store, refresh: ctx.refresh }, entryId, () => {
+        })
+      );
+      return button;
+    })() : null;
     const balance = h(
       "div",
       { class: debit === credit ? "total-bar good" : "total-bar bad", style: "margin-top:12px" },
@@ -5314,7 +5802,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         )
       ),
       card,
-      balance
+      balance,
+      statusRow,
+      reverseButton
     );
   }
 
@@ -5345,6 +5835,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (parts[0] === "sales" && parts[1] === "quote" && parts[2]) return { name: "quote", id: parts[2] };
     if (parts[0] === "sales") return { name: "sales" };
     if (parts[0] === "cashier") return { name: "cashier" };
+    if (parts[0] === "accounting" && parts[1]) {
+      const views = ["accounts", "trial", "income", "balance", "centers", "closing"];
+      const view = views.find((item) => item === parts[1]);
+      if (view) return { name: "acc", view };
+    }
+    if (parts[0] === "accounting") return { name: "accounting" };
     return { name: "materials" };
   }
   function setSection(section, tabName) {
@@ -5435,6 +5931,39 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       screen.append(renderJournal(ops()));
       return;
     }
+    if (route.name === "accounting") {
+      titleEl.textContent = "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A";
+      subtitleEl.textContent = "\u0645\u064A\u0632\u0627\u0646 \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0648\u062A\u0642\u0627\u0631\u064A\u0631";
+      setSection("accounting", "accounting");
+      setAction(null);
+      screen.append(renderAccounting({ store, refresh: render, navigate }));
+      return;
+    }
+    if (route.name === "acc") {
+      const titles = {
+        accounts: "\u062F\u0644\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A",
+        trial: "\u0645\u064A\u0632\u0627\u0646 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629",
+        income: "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062F\u062E\u0644",
+        balance: "\u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u0627\u0644\u0639\u0645\u0648\u0645\u064A\u0629",
+        centers: "\u0645\u0631\u0627\u0643\u0632 \u0627\u0644\u062A\u0643\u0644\u0641\u0629",
+        closing: "\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0641\u062A\u0631\u0629"
+      };
+      titleEl.textContent = titles[route.view] ?? "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A";
+      subtitleEl.textContent = "\u0645\u0646 \u0627\u0644\u0642\u064A\u0648\u062F \u0627\u0644\u0645\u0631\u062D\u0651\u0644\u0629";
+      setSection("accounting", "accounting");
+      setAction("\u0631\u062C\u0648\u0639", () => {
+        window.location.hash = "#/accounting";
+      });
+      const ctx = { store, refresh: render, navigate };
+      const view = route.view;
+      if (view === "accounts") screen.append(renderAccounts(ctx));
+      else if (view === "trial") screen.append(renderTrial(ctx));
+      else if (view === "income") screen.append(renderIncome(ctx));
+      else if (view === "balance") screen.append(renderBalanceSheet(ctx));
+      else if (view === "centers") screen.append(renderCenters(ctx));
+      else screen.append(renderClosing(ctx));
+      return;
+    }
     if (route.name === "sales") {
       titleEl.textContent = "\u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A";
       subtitleEl.textContent = "\u0639\u0645\u0644\u0627\u0621 \u0648\u0639\u0631\u0648\u0636 \u0623\u0633\u0639\u0627\u0631 \u0648\u0641\u0648\u0627\u062A\u064A\u0631";
@@ -5519,6 +6048,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       window.location.hash = "#/journal";
     });
     screen.append(renderEntry(ops(), route.id));
+  }
+  function navigate(hash) {
+    window.location.hash = hash;
   }
   function openQuote(id) {
     window.location.hash = `#/sales/quote/${id}`;
