@@ -1,5 +1,5 @@
-:HL["/bravo-erp-preview/_next/static/css/3671aae6c93c037f.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/359a96691f1c4cd6.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/cdba7581c8f3b839.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/284e42a5672c1ce7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/5d62a8b1f4d7ad2a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/2cde0e75a82dd2cb.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f34b8dfee32e57c7.css","style"]
@@ -19,8 +19,8 @@
 :HL["/bravo-erp-preview/_next/static/css/6723a2e00ac87124.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/0f6fe4df21b841cb.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/634f0de41d465fb3.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/09ebcd6f4cbe0375.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/29e51c66e88edab2.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/b34925e457ba001e.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/c208e07d153d7069.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/eb587c67b65c6f4e.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/8ee865876a86e6e8.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"customers","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000098","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"statement","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"cAWO9mCPrOfh6dWKXMF6E"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"customers","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000098","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"statement","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"2wv4nkZc8p7kTYgtba3NA"}
