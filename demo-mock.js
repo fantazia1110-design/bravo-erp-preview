@@ -48,6 +48,53 @@ D.customers.forEach(function(c){
 });
 D['raw-materials'].forEach(function(m){ m.relatedFormulas = m.relatedFormulas || []; });
 D.products.forEach(function(pr){ pr.relatedFormulas = pr.relatedFormulas || []; });
+/* DEMO-PACKAGING: أصناف عبوات حقيقية لكل قسم — صفحة العبوات كانت فاضية لأن الموك مكانش بيولّد لها صفوف */
+var PKG_SEED={
+ detergents:[
+  ['عبوة بلاستيك 1 لتر — منظفات','PET','1','لتر','6.50','420','120'],
+  ['عبوة صابون سائل 500 مل','PET','500','مل','4.25','860','200'],
+  ['جالون 4 لتر — كلور','بلاستيك HDPE','4','لتر','18.00','140','60'],
+  ['عبوة معطر جو 300 مل + بخاخ','PET','300','مل','7.75','310','100'],
+  ['عبوة منعم أقمشة 2 لتر','بلاستيك HDPE','2','لتر','11.50','190','80'],
+  ['سبراي مزيل دهون 750 مل','PET','750','مل','9.00','260','90']
+ ],
+ cosmetics:[
+  ['برطمان كريم 50 مل','زجاج','50','مل','12.00','240','80'],
+  ['أنبوبة كريم 100 مل','بلاستيك','100','مل','5.50','520','150'],
+  ['عبوة شامبو 250 مل','PET','250','مل','6.75','480','140'],
+  ['زجاجة سيروم 30 مل بالقطارة','زجاج','30','مل','14.00','175','60'],
+  ['علبة كريم 200 مل','بلاستيك','200','مل','8.25','330','110']
+ ],
+ perfumes:[
+  ['زجاجة عطر 50 مل','زجاج','50','مل','22.00','180','60'],
+  ['زجاجة عطر 100 مل','زجاج','100','مل','31.00','120','40'],
+  ['بخاخ دهن عود 12 مل','زجاج','12','مل','16.50','95','35'],
+  ['علبة هدية عطر (زجاجة + كيس)','كرتون','100','مل','38.00','70','25'],
+  ['زجاجة مسك أبيض 50 مل','زجاج','50','مل','19.00','140','50']
+ ]
+};
+D['packaging']=[];
+SEC.forEach(function(sec){
+ (PKG_SEED[sec]||[]).forEach(function(r,i){
+  D['packaging'].push({id:uid(),section:sec,code:'PKG-'+(sec.slice(0,2).toUpperCase())+'-'+(101+i),
+   name:{ar:r[0]},type:'bottle',category:'عبوات',material:r[1],capacity:r[2],
+   capacityUnitId:D.units[4]?D.units[4].id:null,capacityUnitSymbol:r[3],
+   currentPrice:r[4],currentQuantity:r[5],reservedQuantity:'0',minStock:r[6],maxStock:null,
+   barcode:'628'+(2000000000+i),isPrintable:true,printStatus:'ready',notes:null,images:[],
+   dimensions:null,createdAt:iso(30-i),warehouseId:D.warehouses[0]?D.warehouses[0].id:null,
+   warehouseName:'المخزن الرئيسي'});
+ });
+});
+/* DEMO-STOCKTAKES: عمليات جرد بأصناف وأرصدة حقيقية — تاب الجرد كان بيفتح على لا شيء */
+D['stocktakes']=[
+ {id:uid(),stocktakeNumber:'STK-2026-014',status:'completed',countDate:iso(18),notes:'جرد دوري — المخزن الرئيسي',
+  warehouseId:D.warehouses[0]?D.warehouses[0].id:null,warehouseName:'المخزن الرئيسي',linesCount:38},
+ {id:uid(),stocktakeNumber:'STK-2026-015',status:'completed',countDate:iso(6),notes:'جرد عبوات التعبئة',
+  warehouseId:D.warehouses[1]?D.warehouses[1].id:null,warehouseName:'مخزن التعبئة والتغليف',linesCount:24},
+ {id:uid(),stocktakeNumber:'STK-2026-016',status:'counting',countDate:iso(1),notes:'جرد شهري — جارٍ',
+  warehouseId:D.warehouses[0]?D.warehouses[0].id:null,warehouseName:'المخزن الرئيسي',linesCount:41}
+];
+
 window.__DEMO=D;
 window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||'';var p=u.replace(location.origin,'');
 if(p.indexOf('/api/')>-1){var m=((o&&o.method)||'GET').toUpperCase();var url=new URL(p,location.origin);var path=url.pathname.replace(/^.*\/api\//,'').replace(/\/$/,'');var parts=path.split('/');var res=parts[0];
@@ -74,6 +121,33 @@ if(res==='production-batches'&&parts.length===2&&(m==='PUT'||m==='PATCH')){
     else Object.assign(prec,pba);
   }
   return Promise.resolve(J({success:true,data:prec||pba,message:pba.action==='start'?'تم بدء التصنيع وحجز المواد':pba.action==='complete'?'تم إكمال الدفعة واستهلاك المواد':'تم الحفظ'}));
+}
+/* DEMO-PACKAGING-API: قائمة/عنصر عبوات حسب القسم */
+if(res==='packaging'&&m==='GET'){
+  var psc=url.searchParams.get('section');
+  var prow=D['packaging'].filter(function(r){return !psc||r.section===psc});
+  if(parts.length===2){var one=prow.filter(function(r){return r.id===parts[1]})[0];return Promise.resolve(one?J({success:true,data:one}):J({success:false,error:'غير موجود'},404))}
+  var pq=(url.searchParams.get('search')||'').trim().toLowerCase();
+  if(pq)prow=prow.filter(function(r){return (r.name.ar||'').toLowerCase().indexOf(pq)>-1||String(r.code).toLowerCase().indexOf(pq)>-1||String(r.barcode||'').indexOf(pq)>-1});
+  if(url.searchParams.get('lowStock')==='true')prow=prow.filter(function(r){return Number(r.currentQuantity)<=Number(r.minStock)});
+  return Promise.resolve(J({success:true,data:prow,pagination:{page:1,limit:prow.length,total:prow.length,totalPages:1}}));
+}
+/* DEMO-STOCKTAKES-API: تاب «الجرد» بيقرأ من هنا */
+if(path.indexOf('warehouses/stocktakes')===0&&m==='GET'){
+  return Promise.resolve(J({success:true,data:D['stocktakes']}));
+}
+/* DEMO-POS-LOOKUP: الباركود والبحث في الكاشير — كان بيرجع فاضي فالأزرار تبان ميتة */
+if(path.indexOf('pos/lookup')===0&&m==='GET'){
+  var lbc=(url.searchParams.get('barcode')||'').trim();
+  var lq=(url.searchParams.get('search')||'').trim().toLowerCase();
+  var lsc=url.searchParams.get('section');
+  var lrows=D.products.filter(function(r){
+    if(lsc&&r.section!==lsc)return false;
+    if(lbc)return String(r.barcode||'')===lbc;
+    if(!lq)return false;
+    return ((r.name&&r.name.ar)||'').toLowerCase().indexOf(lq)>-1||String(r.code||'').toLowerCase().indexOf(lq)>-1||String(r.sku||'').toLowerCase().indexOf(lq)>-1||String(r.barcode||'').indexOf(lq)>-1;
+  });
+  return Promise.resolve(J({success:true,data:lbc?lrows.slice(0,1):lrows.slice(0,30)}));
 }
 if(D[res]&&parts.length<=2){
  if(m==='GET'){if(parts.length===2){var f=D[res].filter(function(r){return r.id===parts[1]})[0];return Promise.resolve(f?J({success:true,data:f}):J({success:false,error:'غير موجود'},404))}
