@@ -1,6 +1,6 @@
 :HL["/bravo-erp-preview/_next/static/css/7889f20743c1828f.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/b94a240c50e30681.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/71a0301e4513b357.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/40d8166f8d3ddf90.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/6abcc1cef8dc8e91.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/ee5f055a954d1f84.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/1c5f24bf03d65a52.css","style"]
@@ -19,8 +19,8 @@
 :HL["/bravo-erp-preview/_next/static/css/d8eccd4f1d18de00.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f815ffbd501258fb.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/02341f3838274ef7.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/95824fd947bb4eea.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/17d0c0cad8eeafeb.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/bb9ae0aaf8b86fbb.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/a492e7a3debf597b.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/ca34c73a0a879bc9.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/9205d5b9fef3da57.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"raw-materials","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000033","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"prices","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"pk_ynCpFXHzFzhNeHdyzt"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"raw-materials","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000033","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"prices","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"65qhFHciftlVRK-atXN1i"}
