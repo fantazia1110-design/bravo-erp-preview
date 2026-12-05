@@ -3,7 +3,8 @@
 var POSSHIFT=null,POSHIST=[];var of=window.fetch;var SEC=['detergents','cosmetics','perfumes'];var seq=1;var ACCMODE=(function(){try{return localStorage.getItem('bravo_demo_accounting_mode')==='simple'?'simple':'full'}catch(e){return 'full'}})();var ACCBAL={ar:8450,ap:6120};
 function uid(){return '00000000-0000-4000-8000-'+('000000000000'+(seq++)).slice(-12)}
 function J(o,s){return new Response(JSON.stringify(o),{status:s||200,headers:{'Content-Type':'application/json'}})}
-function iso(d){return new Date(Date.now()-d*864e5).toISOString()}
+var T0=Date.now();
+function iso(d){return new Date(T0-d*864e5).toISOString()}
 var NAMES_C=['شركة النور للتجارة','مصنع الأمل','سوبر ماركت السلام','صيدلية الشفاء','محلات الفجر','مؤسسة البركة','مغسلة الياسمين','أحمد محمد علي','منى حسن','مطعم الواحة','فندق النيل','شركة دلتا'];
 var NAMES_S=['الشركة المصرية للكيماويات','مصنع العبوات الحديثة','المتحدة للخامات','النصر للتوريدات','العربية للعطور الخام','دلتا بلاستيك','مؤسسة الصفا','الأهرام للتغليف'];
 var NAMES_M=['صودا كاوية','سلفونيك','SLES 70%','بيتايين','ملح صناعي','جلسرين','عطر ليمون','عطر لافندر','ملون أزرق','ملون أخضر','مثبت','مادة حافظة','كحول إيثيلي','زيت جوز الهند','حمض ستريك','ماء مقطر','مكثف','معطر خام','كلور مركز','مضاد رغوة'];
@@ -25,7 +26,6 @@ SEC.forEach(function(s){['خامات أساسية','عبوات','منتجات ن
 [['EGP','جنيه مصري','ج.م',1],['USD','دولار أمريكي','$',50],['SAR','ريال سعودي','ر.س',13.3],['EUR','يورو','€',54]].forEach(function(c,i){D.currencies.push({id:uid(),code:c[0],name:c[1],symbol:c[2],rate:String(c[3]),isBase:i===0,isActive:true,sortOrder:i})});
 function page(arr,q){var lim=Number(q.get('limit')||50),pg=Number(q.get('page')||1);var sec=q.get('section');var rows=arr.filter(function(r){return !sec||!r.section||r.section===sec});var s=(q.get('search')||'').trim();if(s)rows=rows.filter(function(r){return JSON.stringify(r).indexOf(s)>-1});var tot=rows.length;return {success:true,data:rows.slice((pg-1)*lim,pg*lim),pagination:{page:pg,limit:lim,total:tot,totalPages:Math.max(1,Math.ceil(tot/lim))}}}
 ['detergents','perfumes','cosmetics'].forEach(function(s2){D.warehouses.push({id:uid(),code:'WH-2'+s2.slice(0,2),name:{ar:'مخزن التعبئة والتغليف'},type:'branch',section:s2,address:'الجيزة',manager:'أحمد',phone:'01000000001',notes:'',isDefault:false,isActive:true,createdAt:iso(60)})});
-(function(){var b=D.invoices.filter(function(r){return r.status==='partially_paid'})[0];if(b){var c=JSON.parse(JSON.stringify(b));c.id='demo-partial';c.items=c.items||[];D.invoices.push(c)}})();
 /* DEMO-PRODUCTION: دفعات تصنيع تجريبية لكل قسم */
 D['production-batches']=[];
 SEC.forEach(function(sp){
