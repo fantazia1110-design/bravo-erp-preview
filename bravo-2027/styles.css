@@ -635,8 +635,8 @@ body {
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1px;
   width: 100%;
   max-width: 520px;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
@@ -784,9 +784,14 @@ body {
   --sc-soft: #a7f3d0;
 }
 .tabbar .tab {
-  font-size: 10px;
-  padding-inline: 2px;
-  gap: 2px;
+  font-size: 9px;
+  padding-inline: 1px;
+  gap: 1px;
+}
+.app[data-section='production'] {
+  --sc: #0f766e;
+  --sc-light: #f0fdfa;
+  --sc-soft: #99f6e4;
 }
 .tabbar .tab span:last-child {
   white-space: nowrap;

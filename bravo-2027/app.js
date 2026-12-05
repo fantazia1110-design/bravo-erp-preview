@@ -558,6 +558,43 @@ create table if not exists journal_lines (
   memo text
 );
 
+create table if not exists manufacturing_orders (
+  id text primary key,
+  op_id text not null unique,
+  doc_no text not null,
+  product_item_id text not null,
+  formula_version_id text,
+  planned_qty text not null,
+  unit_id text not null,
+  status text not null,
+  qc_hold integer not null default 0,
+  planned_cost text not null default '0.0000',
+  actual_cost text not null default '0.0000',
+  variance_pct text,
+  materials_json text not null,
+  events_json text not null default '[]',
+  created_at text not null,
+  closed_at text
+);
+
+create table if not exists stock_reservations (
+  id text primary key,
+  doc_id text not null,
+  item_id text not null,
+  qty text not null,
+  created_at text not null,
+  unique (doc_id, item_id)
+);
+
+create table if not exists qc_inspections (
+  id text primary key,
+  mo_id text not null,
+  batch_id text,
+  result text not null,
+  notes text,
+  inspected_at text not null
+);
+
 create index if not exists items_kind_active on items (item_kind, is_active);
 create index if not exists journal_lines_entry on journal_lines (entry_id);
 create index if not exists stock_movements_item on stock_movements (item_id, created_at);
@@ -617,8 +654,8 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }
     /** المخزن الافتراضي، مرة واحدة، من غير أي بيانات تانية. */
     defaultWarehouseId() {
-      const row = this.one("select id from warehouses where is_default = 1 limit 1");
-      if (row) return row.id;
+      const row2 = this.one("select id from warehouses where is_default = 1 limit 1");
+      if (row2) return row2.id;
       this.db.run("insert or ignore into warehouses (id, code, name_ar, is_default) values (?, ?, ?, 1)", [
         "wh-main",
         "WH-1",
@@ -661,17 +698,17 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       return this.one("select * from items where id = ? and deleted_at is null", [id]);
     }
     countMaterials() {
-      const row = this.one(
+      const row2 = this.one(
         "select count(*) as n from items where deleted_at is null"
       );
-      return Number(row?.n ?? 0);
+      return Number(row2?.n ?? 0);
     }
     codeTaken(code, exceptId) {
-      const row = this.one("select count(*) as n from items where code = ? and id <> ?", [
+      const row2 = this.one("select count(*) as n from items where code = ? and id <> ?", [
         code,
         exceptId ?? ""
       ]);
-      return Number(row?.n ?? 0) > 0;
+      return Number(row2?.n ?? 0) > 0;
     }
     insertMaterial(input) {
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -731,14 +768,14 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }
     /** المواد المستخدمة في تركيبة ممنوع تتحذف، عشان التركيبات ما تبقاش معلقة. */
     materialUsedInFormulas(id) {
-      const row = this.one(
+      const row2 = this.one(
         `select count(*) as n from formula_lines l
        join formula_versions v on v.id = l.version_id
        join formulas f on f.id = v.formula_id
        where l.item_id = ? and f.deleted_at is null`,
         [id]
       );
-      return Number(row?.n ?? 0);
+      return Number(row2?.n ?? 0);
     }
     // ===== التركيبات =====
     listFormulas() {
@@ -753,8 +790,8 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       );
     }
     codeTakenFormula(code) {
-      const row = this.one("select count(*) as n from formulas where code = ?", [code]);
-      return Number(row?.n ?? 0) > 0;
+      const row2 = this.one("select count(*) as n from formulas where code = ?", [code]);
+      return Number(row2?.n ?? 0) > 0;
     }
     createFormula(input) {
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -835,7 +872,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       const missing = this.all(
         "select id from formulas where deleted_at is null and product_item_id is null"
       );
-      for (const row of missing) this.ensureProductForFormula(row.id);
+      for (const row2 of missing) this.ensureProductForFormula(row2.id);
       if (missing.length > 0) void this.persist();
       return this.all(
         `select * from items where item_kind = 'finished' and deleted_at is null order by created_at desc`
@@ -851,15 +888,15 @@ create index if not exists formula_lines_version on formula_lines (version_id);
        where i.deleted_at is null
        order by i.created_at desc`,
         [warehouse]
-      ).map((row) => ({ item: row, qty: String(row.balance_qty) }));
+      ).map((row2) => ({ item: row2, qty: String(row2.balance_qty) }));
     }
     balanceOf(itemId) {
       const warehouse = this.defaultWarehouseId();
-      const row = this.one(
+      const row2 = this.one(
         "select qty from stock_balances where item_id = ? and warehouse_id = ?",
         [itemId, warehouse]
       );
-      return row?.qty ?? "0.000000";
+      return row2?.qty ?? "0.000000";
     }
     movementWithOp(opId) {
       return this.one("select id from stock_movements where op_id = ?", [opId]);
@@ -917,8 +954,8 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }
     // ===== الفواتير والقيود =====
     nextInvoiceNo() {
-      const row = this.one("select count(*) as n from sales_invoices");
-      return `INV-${String(Number(row?.n ?? 0) + 1).padStart(4, "0")}`;
+      const row2 = this.one("select count(*) as n from sales_invoices");
+      return `INV-${String(Number(row2?.n ?? 0) + 1).padStart(4, "0")}`;
     }
     /** فاتورة بيع: بتخصم المخزون، وبتسجل القيد اللي بناه محرك الحسابات زي ما هو. */
     createInvoice(input) {
@@ -987,11 +1024,11 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }
     /** التركيبة المربوطة بمنتج نهائي، عشان تكلفة الكيلو تتحسب من محرك التكاليف. */
     formulaForProduct(itemId) {
-      const row = this.one(
+      const row2 = this.one(
         "select id from formulas where product_item_id = ? and deleted_at is null",
         [itemId]
       );
-      return row ? this.getFormula(row.id) : null;
+      return row2 ? this.getFormula(row2.id) : null;
     }
     /** تكلفة الكيلو من محرك التحجيم والتكاليف، بأسعار الخامات الحالية. */
     productCostPerKg(formulaId) {
@@ -1026,6 +1063,130 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       return this.all(
         "select account_id, debit, credit, memo from journal_lines where entry_id = ? order by debit desc, account_id",
         [entryId]
+      );
+    }
+    // ===== التصنيع والجودة =====
+    /** حركة مخزون داخلية بأمر تصنيع: بنفس قواعد الترحيل، ومش بتتكرر لو نفس الـ op_id. */
+    postStock(input) {
+      const warehouse = this.defaultWarehouseId();
+      if (this.movementWithOp(input.opId)) return { qtyAfter: this.balanceOf(input.itemId) };
+      const current = Number(this.balanceOf(input.itemId));
+      const amount = Number(input.qty);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new DomainFail("COST_INPUT_INVALID", "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631");
+      }
+      if (input.kind === "out" && amount > current + 1e-9) {
+        throw new DomainFail("INSUFFICIENT_STOCK", "\u0627\u0644\u0631\u0635\u064A\u062F \u0645\u0634 \u0643\u0627\u0641\u064A \u0644\u0644\u0635\u0631\u0641");
+      }
+      const after = input.kind === "in" ? current + amount : current - amount;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      this.db.run(
+        `insert into stock_movements (id, op_id, item_id, warehouse_id, kind, qty, unit_cost, reason, qty_after, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [cryptoId(), input.opId, input.itemId, warehouse, input.kind, amount.toFixed(6), input.unitCost, input.reason, after.toFixed(6), now]
+      );
+      this.db.run(
+        `insert into stock_balances (item_id, warehouse_id, qty) values (?, ?, ?)
+       on conflict (item_id, warehouse_id) do update set qty = excluded.qty`,
+        [input.itemId, warehouse, after.toFixed(6)]
+      );
+      return { qtyAfter: after.toFixed(6) };
+    }
+    nextMoNo() {
+      const row2 = this.one("select count(*) as n from manufacturing_orders");
+      return `MO-${String(Number(row2?.n ?? 0) + 1).padStart(4, "0")}`;
+    }
+    createMo(input) {
+      const id = cryptoId();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      this.db.run(
+        `insert into manufacturing_orders (id, op_id, doc_no, product_item_id, formula_version_id,
+        planned_qty, unit_id, status, qc_hold, planned_cost, actual_cost, variance_pct,
+        materials_json, events_json, created_at, closed_at)
+       values (?, ?, ?, ?, ?, ?, ?, 'draft', 0, '0.0000', '0.0000', null, ?, '[]', ?, null)`,
+        [id, input.opId, this.nextMoNo(), input.productItemId, input.formulaVersionId, input.plannedQty, input.unitId, JSON.stringify(input.materials), now]
+      );
+      return id;
+    }
+    moList() {
+      return this.all(
+        `select m.id, m.doc_no, m.product_item_id, i.name_ar, m.planned_qty, m.unit_id, m.status,
+              m.qc_hold, m.planned_cost, m.actual_cost, m.variance_pct, m.created_at
+       from manufacturing_orders m join items i on i.id = m.product_item_id
+       order by m.created_at desc`
+      );
+    }
+    moRow(id) {
+      return this.one("select * from manufacturing_orders where id = ?", [id]);
+    }
+    saveMo(id, patch) {
+      this.db.run(
+        `update manufacturing_orders set status = ?, qc_hold = ?, planned_cost = ?, actual_cost = ?,
+        variance_pct = ?, events_json = ?, closed_at = ? where id = ?`,
+        [patch.status, patch.qcHold ? 1 : 0, patch.plannedCost, patch.actualCost, patch.variancePct, JSON.stringify(patch.events), patch.closedAt, id]
+      );
+    }
+    reserveStock(input) {
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      this.db.run(
+        `insert into stock_reservations (id, doc_id, item_id, qty, created_at) values (?, ?, ?, ?, ?)
+       on conflict (doc_id, item_id) do update set qty = excluded.qty`,
+        [cryptoId(), input.docId, input.itemId, input.qty, now]
+      );
+    }
+    releaseStock(input) {
+      this.db.run("delete from stock_reservations where doc_id = ? and item_id = ?", [
+        input.docId,
+        input.itemId
+      ]);
+    }
+    /** المحجوز لصنف، وممكن نستثني أمر واحد عشان نحسب المتاح له. */
+    reservedTotal(itemId, exceptDocId) {
+      const row2 = exceptDocId ? this.one(
+        "select coalesce(sum(cast(qty as real)), 0) as qty from stock_reservations where item_id = ? and doc_id <> ?",
+        [itemId, exceptDocId]
+      ) : this.one(
+        "select coalesce(sum(cast(qty as real)), 0) as qty from stock_reservations where item_id = ?",
+        [itemId]
+      );
+      return Number(row2?.qty ?? 0).toFixed(6);
+    }
+    availableFor(itemId, docId) {
+      const balance = Number(this.balanceOf(itemId));
+      const reserved = Number(this.reservedTotal(itemId, docId));
+      const available = balance - reserved;
+      return (available > 0 ? available : 0).toFixed(6);
+    }
+    moIssue(input) {
+      this.postStock({
+        opId: input.opId,
+        itemId: input.itemId,
+        kind: "out",
+        qty: input.qty,
+        unitCost: input.unitCost,
+        reason: `\u0635\u0631\u0641 \u0644\u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639 ${input.docId}`
+      });
+    }
+    moProduce(input) {
+      this.postStock({
+        opId: input.opId,
+        itemId: input.itemId,
+        kind: "in",
+        qty: input.qty,
+        unitCost: input.unitCost,
+        reason: `\u0627\u0633\u062A\u0644\u0627\u0645 \u0625\u0646\u062A\u0627\u062C ${input.docId}`
+      });
+    }
+    addQc(input) {
+      this.db.run(
+        "insert into qc_inspections (id, mo_id, batch_id, result, notes, inspected_at) values (?, ?, ?, ?, ?, ?)",
+        [cryptoId(), input.moId, input.batchId, input.result, input.notes, (/* @__PURE__ */ new Date()).toISOString()]
+      );
+    }
+    qcFor(moId) {
+      return this.all(
+        "select result, notes, inspected_at, batch_id from qc_inspections where mo_id = ? order by inspected_at desc",
+        [moId]
       );
     }
   };
@@ -1429,7 +1590,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }
     const list = h("ul", { class: "list" });
     for (const material of materials) {
-      const row = h(
+      const row2 = h(
         "li",
         {},
         h(
@@ -1457,11 +1618,11 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           )
         )
       );
-      row.querySelector("button")?.addEventListener(
+      row2.querySelector("button")?.addEventListener(
         "click",
         () => openMaterialSheet(ctx, material)
       );
-      list.append(row);
+      list.append(row2);
     }
     wrapper.append(list);
     return wrapper;
@@ -1676,7 +1837,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     const list = h("ul", { class: "list" });
     for (const formula of formulas) {
       const total = Number(formula.total_pct);
-      const row = h(
+      const row2 = h(
         "li",
         {},
         h(
@@ -1699,8 +1860,8 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           h("span", { class: "row-end" }, pct(total), h("small", {}, "\u0645\u0646 \u0627\u0644\u0648\u0632\u0646"))
         )
       );
-      row.querySelector("button")?.addEventListener("click", () => ctx.openFormula(formula.id));
-      list.append(row);
+      row2.querySelector("button")?.addEventListener("click", () => ctx.openFormula(formula.id));
+      list.append(row2);
     }
     wrapper.append(list);
     return wrapper;
@@ -1947,7 +2108,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     const materials = ctx.store.listMaterials();
     const materialOf = (id) => materials.find((item) => item.id === id);
     const wrapper = h("section", {});
-    const versionOf = (density) => ({
+    const versionOf2 = (density) => ({
       formulaId: formula.id,
       versionNo: version.version_no,
       status: "draft",
@@ -2015,7 +2176,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       const density = densityInput.value.trim() === "" ? null : normalize(densityInput.value, 6);
       let scaled;
       try {
-        scaled = scaleFormula(versionOf(density), target, batchUnit.value);
+        scaled = scaleFormula(versionOf2(density), target, batchUnit.value);
       } catch (error) {
         problem.textContent = errorText(error);
         problem.hidden = false;
@@ -2045,7 +2206,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       if (scaled.note) scaledBody.append(h("p", { class: "muted", style: "margin:8px 0 0" }, scaled.note));
       let cost;
       try {
-        cost = batchCost(versionOf(density), target, batchUnit.value, prices);
+        cost = batchCost(versionOf2(density), target, batchUnit.value, prices);
       } catch (error) {
         problem.textContent = errorText(error);
         problem.hidden = false;
@@ -2166,6 +2327,1043 @@ create index if not exists formula_lines_version on formula_lines (version_id);
   }
   function nextFormulaCode(store2) {
     return `FRM-${String(store2.listFormulas().length + 1).padStart(3, "0")}`;
+  }
+
+  // ../../packages/services/src/manufacturing/lifecycle.ts
+  var HUNDRED2 = parseDecimal("100", QTY_SCALE);
+  var ManufacturingOrder = class _ManufacturingOrder {
+    constructor(input, stock, now) {
+      __publicField(this, "moId");
+      __publicField(this, "productItemId");
+      __publicField(this, "formulaVersionId");
+      __publicField(this, "plannedQty");
+      __publicField(this, "overProductionPct");
+      __publicField(this, "stock");
+      __publicField(this, "now");
+      __publicField(this, "statusValue");
+      __publicField(this, "produced");
+      __publicField(this, "rejects");
+      __publicField(this, "materialsStore");
+      __publicField(this, "historyStore");
+      __publicField(this, "wasteStore");
+      __publicField(this, "runsStore");
+      __publicField(this, "operatingCosts");
+      __publicField(this, "qcHoldValue");
+      __publicField(this, "closedAt");
+      this.moId = input.moId;
+      this.productItemId = input.productItemId;
+      this.formulaVersionId = input.formulaVersionId ?? null;
+      this.plannedQty = parseDecimal(input.plannedQty, QTY_SCALE, "plannedQty");
+      this.overProductionPct = parseDecimal(input.overProductionPct ?? "0", QTY_SCALE, "overProductionPct");
+      this.stock = stock;
+      this.now = now;
+      this.statusValue = "draft";
+      this.produced = BigInt(0);
+      this.rejects = BigInt(0);
+      this.materialsStore = [];
+      this.historyStore = [];
+      this.wasteStore = [];
+      this.runsStore = [];
+      this.operatingCosts = BigInt(0);
+      this.qcHoldValue = false;
+      this.closedAt = null;
+      if (this.plannedQty <= BigInt(0)) {
+        fail("BATCH_SIZE_INVALID", "\u0643\u0645\u064A\u0629 \u0627\u0644\u0625\u0646\u062A\u0627\u062C \u0627\u0644\u0645\u062E\u0637\u0637\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", { moId: input.moId });
+      }
+      for (const material of input.materials) {
+        const planned = parseDecimal(material.plannedQty, QTY_SCALE, `${material.itemId}.plannedQty`);
+        if (planned < BigInt(0)) {
+          fail("COST_INPUT_INVALID", "\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0643\u0648\u0651\u0646 \u0627\u0644\u0645\u062E\u0637\u0637\u0629 \u0645\u0627 \u062A\u0643\u0648\u0646\u0634 \u0633\u0627\u0644\u0628\u0629", { itemId: material.itemId });
+        }
+        this.materialsStore.push({
+          itemId: material.itemId,
+          planned,
+          unitCost: parseDecimal(material.unitCost ?? "0", COST_OUTPUT_SCALE, "unitCost"),
+          reserved: BigInt(0),
+          issued: BigInt(0)
+        });
+      }
+      this.record("draft", null);
+    }
+    static create(input, stock, now = () => (/* @__PURE__ */ new Date()).toISOString()) {
+      return new _ManufacturingOrder(input, stock, now);
+    }
+    record(status, reason) {
+      this.historyStore.push({ status, at: this.now(), reason });
+    }
+    requireStatus(allowed, action) {
+      if (this.statusValue === "closed") {
+        fail("INVALID_TRANSITION", "\u0627\u0644\u0623\u0645\u0631 \u0645\u0642\u0641\u0648\u0644\u060C \u0645\u0645\u0646\u0648\u0639 \u0623\u064A \u062A\u0639\u062F\u064A\u0644 \u0628\u0639\u062F \u0627\u0644\u0625\u063A\u0644\u0627\u0642", { moId: this.moId });
+      }
+      if (!allowed.includes(this.statusValue)) {
+        fail("INVALID_TRANSITION", `${action} \u0645\u0634 \u0645\u0633\u0645\u0648\u062D \u0648\u0627\u0644\u0623\u0645\u0631 ${this.statusValue}`, {
+          moId: this.moId,
+          status: this.statusValue,
+          allowed
+        });
+      }
+    }
+    material(itemId) {
+      const found = this.materialsStore.find((material) => material.itemId === itemId);
+      if (!found) {
+        fail("COST_INPUT_INVALID", `\u0627\u0644\u0635\u0646\u0641 ${itemId} \u0645\u0634 \u0639\u0644\u0649 \u0627\u0644\u0623\u0645\u0631`, { itemId });
+      }
+      return found;
+    }
+    get status() {
+      return this.statusValue;
+    }
+    /** Requirements are computed, never typed: this is the plan before approval. */
+    plan() {
+      this.requireStatus(["draft"], "plan");
+      this.statusValue = "planned";
+      this.record("planned", "\u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A \u0627\u0644\u062E\u0627\u0645\u0627\u062A \u0627\u062A\u062D\u0633\u0628\u062A");
+    }
+    shortages() {
+      return this.materialsStore.map((material) => {
+        const available = parseDecimal(this.stock.availableQty(material.itemId), QTY_SCALE);
+        const shortage = material.planned > available ? material.planned - available : BigInt(0);
+        return {
+          itemId: material.itemId,
+          required: formatDecimal(material.planned, QTY_SCALE),
+          available: formatDecimal(available, QTY_SCALE),
+          shortage: formatDecimal(shortage, QTY_SCALE)
+        };
+      }).filter((row2) => Number(row2.shortage) > 0);
+    }
+    /** Approval reserves; it never deducts. */
+    approve() {
+      this.requireStatus(["planned", "draft"], "approve");
+      const reserved = [];
+      try {
+        for (const material of this.materialsStore) {
+          if (material.planned === BigInt(0)) continue;
+          const available = parseDecimal(this.stock.availableQty(material.itemId), QTY_SCALE);
+          if (available < material.planned) {
+            fail("INSUFFICIENT_STOCK", `\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u062A\u0627\u062D \u0645\u0646 ${material.itemId} \u0645\u0634 \u0643\u0627\u0641\u064A \u0644\u0644\u062D\u062C\u0632`, {
+              moId: this.moId,
+              itemId: material.itemId,
+              required: formatDecimal(material.planned, QTY_SCALE),
+              available: formatDecimal(available, QTY_SCALE)
+            });
+          }
+          this.stock.reserve({
+            docId: this.moId,
+            itemId: material.itemId,
+            qty: formatDecimal(material.planned, QTY_SCALE)
+          });
+          material.reserved += material.planned;
+          reserved.push(material);
+        }
+      } catch (error) {
+        for (const material of reserved) {
+          this.stock.releaseReservation({
+            docId: this.moId,
+            itemId: material.itemId,
+            qty: formatDecimal(material.reserved, QTY_SCALE)
+          });
+          material.reserved = BigInt(0);
+        }
+        throw error;
+      }
+      this.statusValue = "approved";
+      this.record("approved", "\u0627\u0644\u0627\u0639\u062A\u0645\u0627\u062F \u062D\u062C\u0632 \u0627\u0644\u062E\u0627\u0645\u0627\u062A \u0645\u0646 \u063A\u064A\u0631 \u062E\u0635\u0645");
+    }
+    start() {
+      this.requireStatus(["approved"], "start");
+      this.statusValue = "in_progress";
+      this.record("in_progress", null);
+    }
+    /** The deduction happens here, at the quantity actually issued. */
+    issueMaterial(itemId, qty2, userId) {
+      this.requireStatus(["in_progress"], "issue material");
+      const material = this.material(itemId);
+      const amount = parseDecimal(qty2, QTY_SCALE, `${itemId}.qty`);
+      if (amount <= BigInt(0)) {
+        fail("COST_INPUT_INVALID", "\u0643\u0645\u064A\u0629 \u0627\u0644\u0635\u0631\u0641 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", { itemId });
+      }
+      const available = parseDecimal(this.stock.availableQty(itemId), QTY_SCALE);
+      const outstanding = material.reserved - material.issued;
+      if (amount > available + outstanding) {
+        fail("OVER_ISSUE", `\u0627\u0644\u0635\u0631\u0641 \u0645\u0646 ${itemId} \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062A\u0627\u062D`, {
+          moId: this.moId,
+          itemId,
+          available: formatDecimal(available, QTY_SCALE),
+          outstanding: formatDecimal(outstanding, QTY_SCALE)
+        });
+      }
+      this.stock.issue({ docId: this.moId, itemId, qty: formatDecimal(amount, QTY_SCALE) });
+      material.issued += amount;
+      if (material.issued > material.planned) {
+        const excess = material.issued - material.planned;
+        this.wasteStore.push({
+          kind: "issue",
+          itemId,
+          qty: formatDecimal(excess, QTY_SCALE),
+          reason: "\u0627\u0633\u062A\u0647\u0644\u0627\u0643 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0646\u0638\u0631\u064A",
+          userId,
+          at: this.now()
+        });
+      }
+    }
+    /** A partial run: its own receipt and its own batch number. */
+    produceRun(qty2, rejects, userId) {
+      this.requireStatus(["in_progress"], "produce");
+      const amount = parseDecimal(qty2, QTY_SCALE, "qty");
+      const scrapped = parseDecimal(rejects, QTY_SCALE, "rejects");
+      if (amount <= BigInt(0)) {
+        fail("COST_INPUT_INVALID", "\u0643\u0645\u064A\u0629 \u0627\u0644\u0625\u0646\u062A\u0627\u062C \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", { qty: qty2 });
+      }
+      if (scrapped < BigInt(0) || scrapped > amount) {
+        fail("COST_INPUT_INVALID", "\u0627\u0644\u0647\u0627\u0644\u0643 \u0645\u0627 \u064A\u0643\u0648\u0646\u0634 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0646\u062A\u062C\u0629", { qty: qty2, rejects });
+      }
+      const ceiling = this.plannedQty + divRound(this.plannedQty * this.overProductionPct, HUNDRED2);
+      if (this.produced + amount > ceiling) {
+        fail("OVER_PRODUCTION", "\u0627\u0644\u0625\u0646\u062A\u0627\u062C \u062A\u0639\u062F\u0649 \u0646\u0633\u0628\u0629 \u0627\u0644\u0632\u064A\u0627\u062F\u0629 \u0627\u0644\u0645\u0633\u0645\u0648\u062D\u0629", {
+          moId: this.moId,
+          planned: formatDecimal(this.plannedQty, QTY_SCALE),
+          produced: formatDecimal(this.produced + amount, QTY_SCALE),
+          ceiling: formatDecimal(ceiling, QTY_SCALE)
+        });
+      }
+      const run = {
+        runNo: this.runsStore.length + 1,
+        producedQty: formatDecimal(amount, QTY_SCALE),
+        rejectsQty: formatDecimal(scrapped, QTY_SCALE),
+        batchId: `${this.moId}-B${this.runsStore.length + 1}`
+      };
+      this.runsStore.push(run);
+      this.produced += amount;
+      this.rejects += scrapped;
+      if (scrapped > BigInt(0)) {
+        this.wasteStore.push({
+          kind: "production",
+          itemId: this.productItemId,
+          qty: formatDecimal(scrapped, QTY_SCALE),
+          reason: "\u0646\u0627\u062A\u062C \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u0645\u062E\u0637\u0637",
+          userId,
+          at: this.now()
+        });
+      }
+      return run;
+    }
+    recordOperatingCost(amount) {
+      if (this.statusValue === "closed" || this.statusValue === "cancelled") {
+        fail("INVALID_TRANSITION", "\u0627\u0644\u0623\u0645\u0631 \u0645\u0642\u0641\u0648\u0644 \u0623\u0648 \u0645\u0644\u063A\u064A", { moId: this.moId, status: this.statusValue });
+      }
+      const value = parseDecimal(amount, COST_OUTPUT_SCALE, "amount");
+      if (value < BigInt(0)) fail("COST_INPUT_INVALID", "\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0645\u0627 \u062A\u0643\u0648\u0646\u0634 \u0633\u0627\u0644\u0628\u0629");
+      this.operatingCosts += value;
+    }
+    recordWaste(kind, itemId, qty2, reason, userId) {
+      this.requireStatus(["in_progress", "qc_review"], "record waste");
+      if (reason.trim() === "") {
+        fail("COST_INPUT_INVALID", "\u0627\u0644\u0641\u0627\u0642\u062F \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0644\u064A\u0647 \u0633\u0628\u0628 \u0645\u0643\u062A\u0648\u0628");
+      }
+      this.wasteStore.push({
+        kind,
+        itemId,
+        qty: formatDecimal(parseDecimal(qty2, QTY_SCALE, "qty"), QTY_SCALE),
+        reason,
+        userId,
+        at: this.now()
+      });
+    }
+    submitForQc() {
+      this.requireStatus(["in_progress"], "submit for QC");
+      this.statusValue = "qc_review";
+      this.record("qc_review", null);
+    }
+    /** The final product gate: only here does the finished goods enter the warehouse. */
+    approveQc(userId) {
+      this.requireStatus(["qc_review"], "approve QC");
+      if (this.qcHoldValue) {
+        fail("QC_HOLD", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u062D\u062C\u0648\u0632\u0629\u060C \u0645\u064A\u0646\u0641\u0639\u0634 \u062A\u0639\u062A\u0645\u062F \u0642\u0628\u0644 \u0641\u0643 \u0627\u0644\u062D\u062C\u0632", { moId: this.moId });
+      }
+      if (this.runsStore.length === 0) {
+        fail("INVALID_TRANSITION", "\u0645\u0641\u064A\u0634 \u0625\u0646\u062A\u0627\u062C \u064A\u062A\u0639\u062A\u0645\u062F", { moId: this.moId });
+      }
+      for (const run of this.runsStore) {
+        const good = parseDecimal(run.producedQty, QTY_SCALE) - parseDecimal(run.rejectsQty, QTY_SCALE);
+        if (good > BigInt(0)) {
+          this.stock.produce({
+            docId: `${this.moId}:${run.batchId}`,
+            itemId: this.productItemId,
+            qty: formatDecimal(good, QTY_SCALE)
+          });
+        }
+      }
+      for (const material of this.materialsStore) {
+        const leftover = material.reserved - material.issued;
+        if (leftover > BigInt(0)) {
+          this.stock.releaseReservation({
+            docId: this.moId,
+            itemId: material.itemId,
+            qty: formatDecimal(leftover, QTY_SCALE)
+          });
+          material.reserved -= leftover;
+        }
+      }
+      this.statusValue = "completed";
+      this.record("completed", `\u0627\u0639\u062A\u0645\u0627\u062F \u0627\u0644\u062C\u0648\u062F\u0629 \u0628\u0648\u0627\u0633\u0637\u0629 ${userId}`);
+    }
+    rejectQc(reason, userId) {
+      this.requireStatus(["qc_review"], "reject QC");
+      this.qcHoldValue = true;
+      this.record("qc_review", `\u0645\u0631\u0641\u0648\u0636: ${reason} (${userId})`);
+      for (const run of this.runsStore) {
+        this.wasteStore.push({
+          kind: "qc_return",
+          itemId: this.productItemId,
+          qty: run.rejectsQty,
+          reason,
+          userId,
+          at: this.now()
+        });
+      }
+    }
+    releaseQcHold() {
+      if (!this.qcHoldValue) return;
+      this.qcHoldValue = false;
+      this.record(this.statusValue, "\u0641\u0643 \u062D\u062C\u0632 \u0627\u0644\u062C\u0648\u062F\u0629");
+    }
+    /** A closed order is final. A large variance has to be reviewed before closing. */
+    close(input = { userId: "system" }) {
+      this.requireStatus(["completed"], "close");
+      const variance = this.variancePctValue();
+      const threshold = input.approvedVariancePct ?? null;
+      if (variance !== null && threshold !== null) {
+        const absolute = Number(variance) < 0 ? -Number(variance) : Number(variance);
+        if (absolute > Number(threshold)) {
+          fail("INVALID_TRANSITION", "\u0641\u0631\u0642 \u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0643\u0628\u064A\u0631\u060C \u0627\u0644\u0623\u0645\u0631 \u0645\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629 \u0642\u0628\u0644 \u0627\u0644\u0625\u063A\u0644\u0627\u0642", {
+            variancePct: variance,
+            threshold
+          });
+        }
+      }
+      this.statusValue = "closed";
+      this.closedAt = this.now();
+      this.record("closed", input.userId);
+    }
+    cancel(reason, userId) {
+      if (this.statusValue === "closed" || this.statusValue === "completed") {
+        fail("INVALID_TRANSITION", "\u0627\u0644\u0623\u0645\u0631 \u0645\u0643\u062A\u0645\u0644 \u0623\u0648 \u0645\u0642\u0641\u0648\u0644\u060C \u0645\u064A\u0646\u0641\u0639\u0634 \u064A\u062A\u0644\u063A\u064A", {
+          moId: this.moId,
+          status: this.statusValue
+        });
+      }
+      if (reason.trim() === "") {
+        fail("COST_INPUT_INVALID", "\u0627\u0644\u0625\u0644\u063A\u0627\u0621 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0644\u064A\u0647 \u0633\u0628\u0628 \u0645\u0643\u062A\u0648\u0628");
+      }
+      if (this.statusValue === "in_progress" && this.produced === BigInt(0)) {
+        fail("INVALID_TRANSITION", "\u0645\u0641\u064A\u0634 \u062C\u0632\u0621 \u0645\u0643\u062A\u0645\u0644 \u064A\u062A\u0644\u063A\u064A \u0639\u0644\u064A\u0647", { moId: this.moId });
+      }
+      for (const material of this.materialsStore) {
+        const leftover = material.reserved - material.issued;
+        if (leftover > BigInt(0)) {
+          this.stock.releaseReservation({
+            docId: this.moId,
+            itemId: material.itemId,
+            qty: formatDecimal(leftover, QTY_SCALE)
+          });
+          material.reserved -= leftover;
+        }
+      }
+      this.statusValue = "cancelled";
+      this.record("cancelled", `${reason} (${userId})`);
+    }
+    actualCostValue() {
+      const materialCosts = this.materialsStore.map(
+        (material) => moneyTimesQty(material.unitCost, material.issued)
+      );
+      return sumMinor(materialCosts) + this.operatingCosts;
+    }
+    plannedCostValue() {
+      const materialCosts = this.materialsStore.map(
+        (material) => moneyTimesQty(material.unitCost, material.planned)
+      );
+      return sumMinor(materialCosts);
+    }
+    variancePctValue() {
+      const planned = this.plannedCostValue();
+      if (planned === BigInt(0)) return null;
+      const actual = this.actualCostValue();
+      return formatDecimal(divRound((actual - planned) * HUNDRED2, planned), QTY_SCALE);
+    }
+    snapshot() {
+      return {
+        moId: this.moId,
+        productItemId: this.productItemId,
+        formulaVersionId: this.formulaVersionId,
+        status: this.statusValue,
+        qcHold: this.qcHoldValue,
+        plannedQty: formatDecimal(this.plannedQty, QTY_SCALE),
+        producedQty: formatDecimal(this.produced, QTY_SCALE),
+        rejectsQty: formatDecimal(this.rejects, QTY_SCALE),
+        goodQty: formatDecimal(this.produced - this.rejects, QTY_SCALE),
+        remainingQty: formatDecimal(
+          this.plannedQty - this.produced > BigInt(0) ? this.plannedQty - this.produced : BigInt(0),
+          QTY_SCALE
+        ),
+        materials: this.materialsStore.map((material) => ({
+          itemId: material.itemId,
+          plannedQty: formatDecimal(material.planned, QTY_SCALE),
+          reservedQty: formatDecimal(material.reserved, QTY_SCALE),
+          issuedQty: formatDecimal(material.issued, QTY_SCALE),
+          varianceQty: formatDecimal(material.issued - material.planned, QTY_SCALE),
+          availableQty: this.stock.availableQty(material.itemId)
+        })),
+        runs: this.runsStore.map((run) => ({ ...run })),
+        waste: this.wasteStore.map((entry) => ({ ...entry })),
+        history: this.historyStore.map((entry) => ({ ...entry })),
+        actualCost: formatDecimal(this.actualCostValue(), COST_OUTPUT_SCALE),
+        plannedCost: formatDecimal(this.plannedCostValue(), COST_OUTPUT_SCALE),
+        variancePct: this.variancePctValue(),
+        closedAt: this.closedAt
+      };
+    }
+  };
+
+  // src/manufacturing.ts
+  var MO_STATUS_LABEL = {
+    draft: "\u0645\u0633\u0648\u062F\u0629",
+    planned: "\u0645\u062E\u0637\u0637",
+    approved: "\u0645\u0639\u062A\u0645\u062F \u0648\u0645\u062D\u062C\u0648\u0632",
+    in_progress: "\u062A\u062D\u062A \u0627\u0644\u062A\u0635\u0646\u064A\u0639",
+    qc_review: "\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u062C\u0648\u062F\u0629",
+    completed: "\u0645\u0643\u062A\u0645\u0644",
+    closed: "\u0645\u0642\u0641\u0648\u0644",
+    cancelled: "\u0645\u0644\u063A\u064A"
+  };
+  var WASTE_LABEL = {
+    issue: "\u0632\u064A\u0627\u062F\u0629 \u0635\u0631\u0641",
+    production: "\u0641\u0627\u0642\u062F \u0625\u0646\u062A\u0627\u062C",
+    qc_return: "\u0645\u0631\u062A\u062C\u0639 \u062C\u0648\u062F\u0629",
+    rework: "\u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644"
+  };
+  var AppPort = class {
+    constructor(store2, moId, docNo) {
+      this.store = store2;
+      this.moId = moId;
+      this.docNo = docNo;
+      this.live = false;
+      this.productUnitCost = "0.0000";
+      this.prices = /* @__PURE__ */ new Map();
+    }
+    setPrices(materials) {
+      for (const material of materials) this.prices.set(material.itemId, material.unitCost);
+    }
+    availableQty(itemId) {
+      if (!this.live) return "999999999.000000";
+      return this.store.availableFor(itemId, this.moId);
+    }
+    reserve(input) {
+      if (!this.live) return;
+      this.store.reserveStock({ docId: input.docId, itemId: input.itemId, qty: input.qty });
+    }
+    releaseReservation(input) {
+      if (!this.live) return;
+      this.store.releaseStock({ docId: input.docId, itemId: input.itemId });
+    }
+    reservedQty(input) {
+      if (!this.live) return "0.000000";
+      return this.store.reservedTotal(input.itemId, this.moId);
+    }
+    issue(input) {
+      if (!this.live) return;
+      this.store.moIssue({
+        docId: this.docNo,
+        itemId: input.itemId,
+        qty: input.qty,
+        unitCost: this.prices.get(input.itemId) ?? "0.0000",
+        opId: `mo-issue:${this.moId}:${input.itemId}:${Date.now()}`
+      });
+    }
+    produce(input) {
+      if (!this.live) return;
+      this.store.moProduce({
+        docId: this.docNo,
+        itemId: input.itemId,
+        qty: input.qty,
+        unitCost: this.productUnitCost,
+        opId: `mo-produce:${this.moId}:${input.docId}`
+      });
+    }
+  };
+  function applyEvent(engine, event) {
+    switch (event.type) {
+      case "plan":
+        engine.plan();
+        return;
+      case "approve":
+        engine.approve();
+        return;
+      case "start":
+        engine.start();
+        return;
+      case "issue":
+        engine.issueMaterial(String(event.itemId), String(event.qty), "app");
+        return;
+      case "produce":
+        engine.produceRun(String(event.qty), String(event.rejects), "app");
+        return;
+      case "opcost":
+        engine.recordOperatingCost(String(event.amount));
+        return;
+      case "waste":
+        engine.recordWaste(event.kind, String(event.itemId), String(event.qty), String(event.reason), "app");
+        return;
+      case "qc_submit":
+        engine.submitForQc();
+        return;
+      case "qc_approve":
+        engine.approveQc("app");
+        return;
+      case "qc_reject":
+        engine.rejectQc(String(event.reason), "app");
+        return;
+      case "qc_release":
+        engine.releaseQcHold();
+        return;
+      case "close":
+        engine.close({ userId: "app" });
+        return;
+      case "cancel":
+        engine.cancel(String(event.reason), "app");
+        return;
+      default:
+        return;
+    }
+  }
+  function hydrate(store2, row2) {
+    const materials = JSON.parse(row2.materials_json);
+    const events = JSON.parse(row2.events_json);
+    const port = new AppPort(store2, row2.id, row2.doc_no);
+    port.setPrices(materials);
+    const engine = ManufacturingOrder.create(
+      {
+        moId: row2.id,
+        productItemId: row2.product_item_id,
+        formulaVersionId: row2.formula_version_id,
+        plannedQty: row2.planned_qty,
+        materials
+      },
+      port,
+      () => (/* @__PURE__ */ new Date()).toISOString()
+    );
+    for (const event of events) applyEvent(engine, event);
+    port.live = true;
+    return { engine, port, events };
+  }
+  function persist(store2, moId, engine, events) {
+    const snap = engine.snapshot();
+    store2.saveMo(moId, {
+      status: snap.status,
+      qcHold: snap.qcHold,
+      plannedCost: snap.plannedCost,
+      actualCost: snap.actualCost,
+      variancePct: snap.variancePct,
+      events,
+      closedAt: snap.closedAt
+    });
+  }
+  function versionOf(store2, formulaId) {
+    const data = store2.getFormula(formulaId);
+    if (!data) return null;
+    const materials = store2.listMaterials();
+    const prices = materials.map((material) => ({
+      itemId: material.id,
+      price: material.last_purchase_price,
+      per: material.base_unit_id
+    }));
+    const version = {
+      formulaId: data.formula.id,
+      versionNo: data.version.version_no,
+      status: "draft",
+      baseQty: data.version.batch_size_qty,
+      baseUnit: data.version.batch_size_unit_id,
+      yieldPct: data.version.yield_pct,
+      productDensityGPerMl: null,
+      components: data.lines.map((line2) => ({
+        itemId: line2.item_id,
+        pct: line2.pct_by_weight,
+        unit: line2.unit_id,
+        densityGPerMl: materials.find((material) => material.id === line2.item_id)?.density_g_per_ml ?? null
+      }))
+    };
+    return { version, prices, versionId: data.version.id };
+  }
+  function renderProduction(ctx) {
+    const orders = ctx.store.moList();
+    const wrapper = h("section", {});
+    wrapper.append(
+      h(
+        "div",
+        { class: "section-head" },
+        h("h2", {}, "\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u062A\u0635\u0646\u064A\u0639"),
+        h("span", { class: "count-pill" }, `${orders.length} \u0623\u0645\u0631`)
+      )
+    );
+    if (orders.length === 0) {
+      wrapper.append(
+        emptyState({
+          title: "\u0645\u0641\u064A\u0634 \u0623\u0648\u0627\u0645\u0631 \u062A\u0635\u0646\u064A\u0639",
+          message: "\u0623\u0645\u0631 \u0627\u0644\u062A\u0635\u0646\u064A\u0639 \u0628\u064A\u0627\u062E\u062F \u062A\u0631\u0643\u064A\u0628\u0629 \u0648\u0643\u0645\u064A\u0629\u060C \u0648\u064A\u062D\u0633\u0628 \u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A \u0627\u0644\u062E\u0627\u0645\u0627\u062A \u0645\u0646 \u0627\u0644\u0645\u062E\u0632\u0646.",
+          actionLabel: "\u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639 \u062C\u062F\u064A\u062F",
+          onAction: () => openMoSheet(ctx)
+        })
+      );
+      return wrapper;
+    }
+    const list = h("ul", { class: "list" });
+    for (const order of orders) {
+      const button = h(
+        "button",
+        { class: "row", type: "button" },
+        h("span", { class: "row-avatar" }, "\u062A"),
+        h(
+          "span",
+          { class: "row-body" },
+          h("span", { class: "row-title" }, `${order.doc_no} \xB7 ${order.name_ar}`),
+          h(
+            "span",
+            { class: "row-meta" },
+            h("span", { class: "chip chip-muted" }, `${qty(order.planned_qty)} ${unitLabel(order.unit_id)}`),
+            h("span", { class: "chip" }, MO_STATUS_LABEL[order.status] ?? order.status),
+            order.qc_hold ? h("span", { class: "chip" }, "\u0645\u062D\u062C\u0648\u0632 \u062C\u0648\u062F\u0629") : null
+          )
+        ),
+        h("span", { class: "row-end" }, money(order.actual_cost), h("small", {}, "\u062A\u0643\u0644\u0641\u0629 \u0641\u0639\u0644\u064A\u0629"))
+      );
+      button.addEventListener("click", () => ctx.openMo(order.id));
+      list.append(h("li", {}, button));
+    }
+    wrapper.append(list);
+    return wrapper;
+  }
+  function openMoSheet(ctx) {
+    const formulas = ctx.store.listFormulas();
+    if (formulas.length === 0) {
+      openSheet({
+        title: "\u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639",
+        body: h("p", { class: "muted" }, "\u0645\u062D\u062A\u0627\u062C \u062A\u0631\u0643\u064A\u0628\u0629 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0639\u0645\u0644 \u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639.")
+      });
+      return;
+    }
+    const formulaSelect = select({
+      value: formulas[0].id,
+      items: formulas.map((formula) => ({ value: formula.id, label: `${formula.code} \xB7 ${formula.name_ar}` }))
+    });
+    const qtyInput = textInput({ placeholder: "1000", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0623\u0645\u0631");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629", input: formulaSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u062E\u0637\u0637\u0629", input: qtyInput, hint: "\u0628\u0646\u0641\u0633 \u0648\u062D\u062F\u0629 \u062F\u0641\u0639\u0629 \u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629" }),
+      h("p", { class: "muted" }, "\u0627\u0644\u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A \u0628\u062A\u062A\u062D\u0633\u0628 \u0645\u0646 \u0645\u062D\u0631\u0643 \u0627\u0644\u062A\u062D\u062C\u064A\u0645\u060C \u0648\u0627\u0644\u0646\u0648\u0627\u0642\u0635 \u0628\u062A\u062A\u0642\u0627\u0631\u0646 \u0628\u0627\u0644\u0645\u062E\u0632\u0646."),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const fail2 = (message) => {
+        errorLine.textContent = message;
+        errorLine.hidden = false;
+      };
+      const planned = (qtyInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(planned) || Number(planned) <= 0) return fail2("\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631");
+      const built = versionOf(ctx.store, formulaSelect.value);
+      if (!built) return fail2("\u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F\u0629");
+      let scaled;
+      try {
+        scaled = scaleFormula(built.version, planned, built.version.baseUnit);
+      } catch (error) {
+        return fail2(errorText(error));
+      }
+      const productId = ctx.store.ensureProductForFormula(formulaSelect.value);
+      if (!productId) return fail2("\u0645\u0641\u064A\u0634 \u0645\u0646\u062A\u062C \u0646\u0647\u0627\u0626\u064A \u0644\u0644\u062A\u0631\u0643\u064A\u0628\u0629 \u062F\u064A");
+      const materials = scaled.components.map((component) => ({
+        itemId: component.itemId,
+        plannedQty: component.qty,
+        unitCost: built.prices.find((price) => price.itemId === component.itemId)?.price ?? "0.0000"
+      }));
+      const id = ctx.store.createMo({
+        opId: `mo:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+        productItemId: productId,
+        formulaVersionId: built.versionId,
+        plannedQty: planned,
+        unitId: built.version.baseUnit,
+        materials
+      });
+      await ctx.store.persist();
+      sheet.close();
+      ctx.openMo(id);
+    });
+    const sheet = openSheet({ title: "\u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639 \u062C\u062F\u064A\u062F", body: form, footer: h("div", {}, save) });
+  }
+  function row(label, value) {
+    return h("div", {}, h("dt", {}, label), h("dd", {}, value));
+  }
+  function renderMo(ctx, moId) {
+    const stored = ctx.store.moRow(moId);
+    if (!stored) {
+      window.location.hash = "#/production";
+      return h("div", {});
+    }
+    const { engine } = hydrate(ctx.store, stored);
+    const snap = engine.snapshot();
+    const product = ctx.store.findMaterial(snap.productItemId);
+    const wrapper = h("section", {});
+    const act = async (event, work, message) => {
+      const fresh = ctx.store.moRow(moId);
+      const live = hydrate(ctx.store, fresh);
+      try {
+        work(live.engine, live.port);
+      } catch (error) {
+        let message2 = errorText(error);
+        for (const material of ctx.store.listMaterials()) {
+          if (message2.includes(material.id)) message2 = message2.split(material.id).join(material.name_ar);
+        }
+        toast(message2, true);
+        return;
+      }
+      live.events.push(event);
+      persist(ctx.store, moId, live.engine, live.events);
+      await ctx.store.persist();
+      ctx.refresh();
+      toast(message);
+    };
+    wrapper.append(
+      h(
+        "div",
+        { class: "card" },
+        h("h3", {}, stored.doc_no),
+        h(
+          "div",
+          { class: "kv" },
+          row("\u0627\u0644\u0645\u0646\u062A\u062C", product?.name_ar ?? snap.productItemId),
+          row("\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u062E\u0637\u0637\u0629", `${qty(snap.plannedQty)} ${unitLabel(stored.unit_id)}`),
+          row("\u0627\u0644\u062D\u0627\u0644\u0629", MO_STATUS_LABEL[snap.status] ?? snap.status),
+          snap.qcHold ? row("\u062D\u062C\u0632 \u0627\u0644\u062C\u0648\u062F\u0629", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u062D\u062C\u0648\u0632\u0629\u060C \u0645\u064A\u0646\u0641\u0639\u0634 \u062A\u062A\u0642\u0641\u0644") : null,
+          row("\u0627\u0644\u0645\u0646\u062A\u062C \u0627\u0644\u0635\u0627\u0644\u062D", `${qty(snap.goodQty)} ${unitLabel(stored.unit_id)}`)
+        )
+      )
+    );
+    const materialsCard = h("div", { class: "card" }, h("h3", {}, "\u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A \u0627\u0644\u062E\u0627\u0645\u0627\u062A"));
+    const kv = h("div", { class: "kv" });
+    for (const material of snap.materials) {
+      const item = ctx.store.findMaterial(material.itemId);
+      kv.append(
+        h(
+          "div",
+          {},
+          h("dt", {}, item?.name_ar ?? material.itemId),
+          h(
+            "dd",
+            {},
+            `\u0645\u0637\u0644\u0648\u0628 ${qty(material.plannedQty)} \xB7 \u0645\u062D\u062C\u0648\u0632 ${qty(material.reservedQty)} \xB7 \u0645\u0635\u0631\u0648\u0641 ${qty(material.issuedQty)} \xB7 \u0645\u062A\u0627\u062D ${qty(material.availableQty)}`
+          )
+        )
+      );
+    }
+    materialsCard.append(kv);
+    const shortages = snap.status === "draft" || snap.status === "planned" ? engine.shortages() : [];
+    if (shortages.length > 0) {
+      const warn = h("div", { class: "warn", style: "margin-top:10px" }, h("strong", {}, "\u0646\u0648\u0627\u0642\u0635 \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0646"));
+      for (const shortage of shortages) {
+        const item = ctx.store.findMaterial(shortage.itemId);
+        warn.append(h("div", {}, `${item?.name_ar ?? shortage.itemId}: \u0646\u0627\u0642\u0635 ${qty(shortage.shortage)}`));
+      }
+      materialsCard.append(warn);
+    }
+    wrapper.append(materialsCard);
+    const actions = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u062E\u0637\u0648\u0627\u062A"));
+    const buttons = h("div", { style: "display:grid;gap:8px" });
+    const addButton = (label, onClick, kind = "btn") => {
+      const button = h("button", { class: `btn btn-block ${kind === "btn" ? "" : kind}`, type: "button" }, label);
+      button.addEventListener("click", onClick);
+      buttons.append(button);
+    };
+    if (snap.status === "draft") {
+      addButton("\u0627\u062D\u0633\u0628 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A", () => void act({ type: "plan" }, (order) => order.plan(), "\u0627\u0644\u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A \u0627\u062A\u062D\u0633\u0628\u062A"));
+    }
+    if (snap.status === "draft" || snap.status === "planned") {
+      addButton(
+        "\u0627\u0639\u062A\u0645\u0627\u062F \u0648\u062D\u062C\u0632 \u0627\u0644\u062E\u0627\u0645\u0627\u062A",
+        () => void act({ type: "approve" }, (order) => order.approve(), "\u0627\u0644\u0623\u0645\u0631 \u0627\u062A\u0639\u062A\u0645\u062F \u0648\u0627\u0644\u062E\u0627\u0645\u0627\u062A \u0627\u062A\u062D\u062C\u0632\u062A")
+      );
+      addButton(
+        "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0623\u0645\u0631",
+        () => {
+          const reason = textInput({ placeholder: "\u0633\u0628\u0628 \u0627\u0644\u0625\u0644\u063A\u0627\u0621" });
+          const sheet = openSheet({
+            title: "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0623\u0645\u0631",
+            body: h("form", {}, field({ label: "\u0627\u0644\u0633\u0628\u0628", input: reason })),
+            footer: h(
+              "div",
+              {},
+              (() => {
+                const confirm = h("button", { class: "btn btn-block btn-danger", type: "button" }, "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0623\u0645\u0631");
+                confirm.addEventListener("click", () => {
+                  sheet.close();
+                  void act({ type: "cancel", reason: reason.value }, (order) => order.cancel(reason.value, "app"), "\u0627\u0644\u0623\u0645\u0631 \u0627\u062A\u0644\u063A\u0649");
+                });
+                return confirm;
+              })()
+            )
+          });
+        },
+        "btn-danger"
+      );
+    }
+    if (snap.status === "approved") {
+      addButton("\u0627\u0628\u062F\u0623 \u0627\u0644\u062A\u0635\u0646\u064A\u0639", () => void act({ type: "start" }, (order) => order.start(), "\u0627\u0644\u062A\u0635\u0646\u064A\u0639 \u0628\u062F\u0623"));
+    }
+    if (snap.status === "in_progress") {
+      addButton("\u0635\u0631\u0641 \u062E\u0627\u0645\u0629", () => openIssueSheet(ctx, moId, snap, act));
+      addButton("\u062A\u0633\u062C\u064A\u0644 \u0625\u0646\u062A\u0627\u062C", () => openProduceSheet(ctx, moId, snap, act));
+      addButton("\u062A\u0633\u062C\u064A\u0644 \u0641\u0627\u0642\u062F", () => openWasteSheet(ctx, moId, snap, act), "btn-ghost");
+      addButton(
+        "\u0625\u0631\u0633\u0627\u0644 \u0644\u0644\u062C\u0648\u062F\u0629",
+        () => void act({ type: "qc_submit" }, (order) => order.submitForQc(), "\u0627\u0644\u0623\u0645\u0631 \u0631\u0627\u062D \u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u062C\u0648\u062F\u0629")
+      );
+    }
+    if (snap.status === "qc_review") {
+      addButton("\u0627\u0639\u062A\u0645\u0627\u062F \u0627\u0644\u062C\u0648\u062F\u0629 \u0648\u0627\u0633\u062A\u0644\u0627\u0645 \u0627\u0644\u0645\u0646\u062A\u062C", () => {
+        ctx.store.addQc({ moId, batchId: snap.runs[0]?.batchId ?? null, result: "pass", notes: "\u0641\u062D\u0635 \u0646\u0647\u0627\u0626\u064A \u0646\u0627\u062C\u062D" });
+        void act(
+          { type: "qc_approve" },
+          (order, port) => {
+            const before = order.snapshot();
+            const good = Number(before.goodQty);
+            port.productUnitCost = good > 0 ? (Number(before.actualCost) / good).toFixed(4) : "0.0000";
+            order.approveQc("app");
+          },
+          "\u0627\u0644\u062C\u0648\u062F\u0629 \u0627\u062A\u0639\u0645\u062F\u062A \u0648\u0627\u0644\u0645\u0646\u062A\u062C \u062F\u062E\u0644 \u0627\u0644\u0645\u062E\u0632\u0646"
+        );
+      });
+      addButton("\u0631\u0641\u0636 \u0627\u0644\u062C\u0648\u062F\u0629", () => openQcRejectSheet(ctx, moId, snap, act), "btn-danger");
+      if (snap.qcHold) addButton("\u0641\u0643 \u062D\u062C\u0632 \u0627\u0644\u062C\u0648\u062F\u0629", () => void act({ type: "qc_release" }, (order) => order.releaseQcHold(), "\u0627\u0644\u062D\u062C\u0632 \u0627\u062A\u0641\u0643"), "btn-ghost");
+    }
+    if (snap.status === "completed") {
+      addButton(
+        "\u0625\u063A\u0644\u0627\u0642 \u0627\u0644\u0623\u0645\u0631",
+        () => void act({ type: "close" }, (order) => order.close({ userId: "app" }), "\u0627\u0644\u0623\u0645\u0631 \u0627\u062A\u0642\u0641\u0644")
+      );
+    }
+    if (buttons.childElementCount > 0) {
+      actions.append(buttons);
+      wrapper.append(actions);
+    }
+    if (snap.runs.length > 0) {
+      const card = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A"));
+      const runs = h("div", { class: "kv" });
+      for (const run of snap.runs) {
+        runs.append(
+          h(
+            "div",
+            {},
+            h("dt", {}, `\u062A\u0634\u063A\u064A\u0644\u0629 ${run.runNo} \xB7 ${run.batchId}`),
+            h("dd", {}, `\u0645\u0646\u062A\u062C ${qty(run.producedQty)} \xB7 \u0647\u0627\u0644\u0643 ${qty(run.rejectsQty)}`)
+          )
+        );
+      }
+      card.append(runs);
+      wrapper.append(card);
+    }
+    if (snap.waste.length > 0) {
+      const card = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u0641\u0627\u0642\u062F"));
+      const waste = h("div", { class: "kv" });
+      for (const entry of snap.waste) {
+        const item = ctx.store.findMaterial(entry.itemId);
+        waste.append(
+          h("div", {}, h("dt", {}, `${WASTE_LABEL[entry.kind] ?? entry.kind} \xB7 ${item?.name_ar ?? entry.itemId}`), h("dd", {}, `${qty(entry.qty)} \xB7 ${entry.reason}`))
+        );
+      }
+      card.append(waste);
+      wrapper.append(card);
+    }
+    const qcCard = h("div", { class: "card" }, h("h3", {}, "\u0627\u0644\u062C\u0648\u062F\u0629"));
+    const inspections = ctx.store.qcFor(moId);
+    if (inspections.length === 0) {
+      qcCard.append(h("p", { class: "muted" }, snap.status === "qc_review" ? "\u0645\u0633\u062A\u0646\u064A\u0629 \u0646\u062A\u064A\u062C\u0629 \u0627\u0644\u0641\u062D\u0635" : "\u0645\u0641\u064A\u0634 \u0641\u062D\u0635 \u0627\u062A\u0633\u062C\u0644"));
+    } else {
+      const kvQc = h("div", { class: "kv" });
+      for (const inspection of inspections) {
+        kvQc.append(
+          h(
+            "div",
+            {},
+            h("dt", {}, inspection.result === "pass" ? "\u0646\u0627\u062C\u062D" : "\u0645\u0631\u0641\u0648\u0636"),
+            h("dd", {}, `${inspection.notes ?? ""} \xB7 ${inspection.inspected_at.slice(0, 16).replace("T", " ")}`)
+          )
+        );
+      }
+      qcCard.append(kvQc);
+    }
+    wrapper.append(qcCard);
+    const costCard = h("div", { class: "card card-cost" }, h("h3", {}, "\u0627\u0644\u062A\u0643\u0644\u0641\u0629: \u0645\u062E\u0637\u0637 \u0645\u0642\u0627\u0628\u0644 \u0641\u0639\u0644\u064A"));
+    costCard.append(
+      h(
+        "div",
+        { class: "kv" },
+        row("\u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0645\u062E\u0637\u0637\u0629", money(snap.plannedCost)),
+        row("\u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0641\u0639\u0644\u064A\u0629", money(snap.actualCost)),
+        row("\u0641\u0631\u0642 \u0627\u0644\u062A\u0643\u0644\u0641\u0629", snap.variancePct === null ? "-" : `${snap.variancePct}%`)
+      )
+    );
+    wrapper.append(costCard);
+    const historyCard = h("div", { class: "card" }, h("h3", {}, "\u0633\u062C\u0644 \u0627\u0644\u0623\u0645\u0631"));
+    const history = h("div", { class: "kv" });
+    for (const entry of snap.history) {
+      history.append(
+        h("div", {}, h("dt", {}, MO_STATUS_LABEL[entry.status] ?? entry.status), h("dd", {}, entry.reason ?? entry.at.slice(0, 16).replace("T", " ")))
+      );
+    }
+    historyCard.append(history);
+    wrapper.append(historyCard);
+    return wrapper;
+  }
+  function materialItems(ctx, snap) {
+    return snap.materials.map((material) => {
+      const item = ctx.store.findMaterial(material.itemId);
+      return {
+        value: material.itemId,
+        label: `${item?.name_ar ?? material.itemId} (\u0645\u062A\u0628\u0642\u064A ${qty(
+          (Number(material.plannedQty) - Number(material.issuedQty)).toFixed(3)
+        )})`
+      };
+    });
+  }
+  function openIssueSheet(ctx, moId, snap, act) {
+    const items = materialItems(ctx, snap);
+    const itemSelect = select({ value: items[0]?.value, items });
+    const qtyInput = textInput({ placeholder: "10", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u0635\u0631\u0641 \u0627\u0644\u062E\u0627\u0645\u0629");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u062E\u0627\u0645\u0629", input: itemSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0629", input: qtyInput }),
+      h("p", { class: "muted" }, "\u0627\u0644\u0635\u0631\u0641 \u0647\u0648 \u0627\u0644\u0644\u064A \u0628\u064A\u062E\u0635\u0645 \u0645\u0646 \u0627\u0644\u0645\u062E\u0632\u0646\u060C \u0627\u0644\u062D\u062C\u0632 \u0645\u0634 \u0628\u064A\u062E\u0635\u0645."),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const amount = (qtyInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      sheet.close();
+      await act(
+        { type: "issue", itemId: itemSelect.value, qty: amount },
+        (order) => order.issueMaterial(itemSelect.value, amount, "app"),
+        "\u0627\u0644\u062E\u0627\u0645\u0629 \u0627\u062A\u0635\u0631\u0641\u062A"
+      );
+    });
+    const sheet = openSheet({ title: "\u0635\u0631\u0641 \u062E\u0627\u0645\u0629", body: form, footer: h("div", {}, save) });
+  }
+  function openProduceSheet(ctx, moId, snap, act) {
+    const qtyInput = textInput({ placeholder: snap.remainingQty, inputmode: "decimal" });
+    const rejectInput = textInput({ value: "0", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0646\u062A\u062C\u0629", input: qtyInput }),
+      field({ label: "\u0627\u0644\u0647\u0627\u0644\u0643", input: rejectInput, hint: "\u0628\u064A\u062A\u0633\u062C\u0644 \u0641\u0627\u0642\u062F \u0625\u0646\u062A\u0627\u062C \u0628\u0633\u0628\u0628 \u0645\u0643\u062A\u0648\u0628" }),
+      h("p", { class: "muted" }, `\u0627\u0644\u0645\u062A\u0628\u0642\u064A \u0645\u0646 \u0627\u0644\u0623\u0645\u0631 ${qty(snap.remainingQty)}`),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const produced = (qtyInput.value || "").trim();
+      const rejects = (rejectInput.value || "0").trim() || "0";
+      if (!/^\d+(\.\d+)?$/.test(produced) || Number(produced) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0646\u062A\u062C\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      sheet.close();
+      await act(
+        { type: "produce", qty: produced, rejects },
+        (order) => order.produceRun(produced, rejects, "app"),
+        "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u062A\u0633\u062C\u0644\u062A \u0628\u0631\u0642\u0645 \u062F\u0641\u0639\u0629"
+      );
+    });
+    const sheet = openSheet({ title: "\u062A\u0633\u062C\u064A\u0644 \u0625\u0646\u062A\u0627\u062C", body: form, footer: h("div", {}, save) });
+  }
+  function openWasteSheet(ctx, moId, snap, act) {
+    const kindSelect = select({
+      value: "issue",
+      items: Object.keys(WASTE_LABEL).map((kind) => ({ value: kind, label: WASTE_LABEL[kind] }))
+    });
+    const items = materialItems(ctx, snap);
+    const itemSelect = select({ value: items[0]?.value, items });
+    const qtyInput = textInput({ placeholder: "1", inputmode: "decimal" });
+    const reasonInput = textInput({ placeholder: "\u0633\u0628\u0628 \u0627\u0644\u0641\u0627\u0642\u062F" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block", type: "button" }, "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0641\u0627\u0642\u062F");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0646\u0648\u0639 \u0627\u0644\u0641\u0627\u0642\u062F", input: kindSelect }),
+      field({ label: "\u0627\u0644\u0635\u0646\u0641", input: itemSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629", input: qtyInput }),
+      field({ label: "\u0627\u0644\u0633\u0628\u0628", input: reasonInput, hint: "\u0645\u0637\u0644\u0648\u0628\u060C \u0648\u0628\u064A\u062A\u0633\u062C\u0644 \u0645\u0639 \u0627\u0644\u0641\u0627\u0642\u062F" }),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const amount = (qtyInput.value || "").trim();
+      if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      sheet.close();
+      await act(
+        { type: "waste", kind: kindSelect.value, itemId: itemSelect.value, qty: amount, reason: reasonInput.value },
+        (order) => order.recordWaste(kindSelect.value, itemSelect.value, amount, reasonInput.value, "app"),
+        "\u0627\u0644\u0641\u0627\u0642\u062F \u0627\u062A\u0633\u062C\u0644 \u0628\u0633\u0628\u0628\u0647"
+      );
+    });
+    const sheet = openSheet({ title: "\u062A\u0633\u062C\u064A\u0644 \u0641\u0627\u0642\u062F", body: form, footer: h("div", {}, save) });
+  }
+  function openQcRejectSheet(ctx, moId, snap, act) {
+    const reasonInput = textInput({ placeholder: "\u0633\u0628\u0628 \u0627\u0644\u0631\u0641\u0636" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const save = h("button", { class: "btn btn-block btn-danger", type: "button" }, "\u0631\u0641\u0636 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0633\u0628\u0628 \u0627\u0644\u0631\u0641\u0636", input: reasonInput }),
+      h("p", { class: "muted" }, "\u0627\u0644\u0631\u0641\u0636 \u0628\u064A\u062D\u062C\u0632 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629\u060C \u0648\u0645\u064A\u0646\u0641\u0639\u0634 \u0627\u0644\u0623\u0645\u0631 \u064A\u062A\u0642\u0641\u0644 \u0628\u0639\u062F\u0647\u0627."),
+      errorLine
+    );
+    save.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const reason = (reasonInput.value || "").trim();
+      if (reason.length < 3) {
+        errorLine.textContent = "\u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0627\u0644\u0631\u0641\u0636";
+        errorLine.hidden = false;
+        return;
+      }
+      ctx.store.addQc({ moId, batchId: snap.runs[0]?.batchId ?? null, result: "fail", notes: reason });
+      sheet.close();
+      await act({ type: "qc_reject", reason }, (order) => order.rejectQc(reason, "app"), "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u062A\u0631\u0641\u0636\u062A \u0648\u0645\u062D\u062C\u0648\u0632\u0629");
+    });
+    const sheet = openSheet({ title: "\u0631\u0641\u0636 \u0627\u0644\u062C\u0648\u062F\u0629", body: form, footer: h("div", {}, save) });
   }
 
   // ../../packages/services/src/accounting/posting.ts
@@ -2349,7 +3547,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
   function renderStock(ctx) {
     const balances = ctx.store.balances();
     const wrapper = h("section", {});
-    const withStock = balances.filter((row) => Number(row.qty) !== 0);
+    const withStock = balances.filter((row2) => Number(row2.qty) !== 0);
     wrapper.append(
       h(
         "div",
@@ -2372,25 +3570,25 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       return wrapper;
     }
     const list = h("ul", { class: "list" });
-    for (const row of balances) {
+    for (const row2 of balances) {
       const button = h(
         "button",
         { class: "row", type: "button" },
-        h("span", { class: "row-avatar" }, row.item.name_ar.trim().charAt(0)),
+        h("span", { class: "row-avatar" }, row2.item.name_ar.trim().charAt(0)),
         h(
           "span",
           { class: "row-body" },
-          h("span", { class: "row-title" }, row.item.name_ar),
+          h("span", { class: "row-title" }, row2.item.name_ar),
           h(
             "span",
             { class: "row-meta" },
-            h("span", { class: "chip chip-muted" }, row.item.code),
-            h("span", {}, `\u0622\u062E\u0631 \u0633\u0639\u0631 ${money(row.item.last_purchase_price)}`)
+            h("span", { class: "chip chip-muted" }, row2.item.code),
+            h("span", {}, `\u0622\u062E\u0631 \u0633\u0639\u0631 ${money(row2.item.last_purchase_price)}`)
           )
         ),
-        h("span", { class: "row-end" }, `${qty(row.qty)} ${unitLabel(row.item.base_unit_id)}`, h("small", {}, "\u0627\u0644\u0631\u0635\u064A\u062F"))
+        h("span", { class: "row-end" }, `${qty(row2.qty)} ${unitLabel(row2.item.base_unit_id)}`, h("small", {}, "\u0627\u0644\u0631\u0635\u064A\u062F"))
       );
-      button.addEventListener("click", () => openMovementSheet(ctx, row.item));
+      button.addEventListener("click", () => openMovementSheet(ctx, row2.item));
       list.append(h("li", {}, button));
     }
     wrapper.append(list);
@@ -2673,7 +3871,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     return wrapper;
   }
   function renderEntry(ctx, entryId) {
-    const entry = ctx.store.entries().find((row) => row.id === entryId);
+    const entry = ctx.store.entries().find((row2) => row2.id === entryId);
     if (!entry) {
       window.location.hash = "#/journal";
       return h("div", {});
@@ -2741,6 +3939,8 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (parts[0] === "invoices") return { name: "invoices" };
     if (parts[0] === "journal" && parts[1]) return { name: "entry", id: parts[1] };
     if (parts[0] === "journal") return { name: "journal" };
+    if (parts[0] === "production" && parts[1]) return { name: "mo", id: parts[1] };
+    if (parts[0] === "production") return { name: "production" };
     return { name: "materials" };
   }
   function setSection(section, tabName) {
@@ -2828,6 +4028,29 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       screen.append(renderJournal(ops()));
       return;
     }
+    if (route.name === "production") {
+      titleEl.textContent = "\u0627\u0644\u062A\u0635\u0646\u064A\u0639";
+      subtitleEl.textContent = "\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u062A\u0635\u0646\u064A\u0639 \u0648\u0627\u0644\u062C\u0648\u062F\u0629";
+      setSection("production", "production");
+      setAction("+ \u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639", () => openMoSheet({ store, refresh: render, openMo }));
+      screen.append(renderProduction({ store, refresh: render, openMo }));
+      return;
+    }
+    if (route.name === "mo") {
+      const row2 = store.moRow(route.id);
+      if (!row2) {
+        window.location.hash = "#/production";
+        return;
+      }
+      titleEl.textContent = row2.doc_no;
+      subtitleEl.textContent = "\u0623\u0645\u0631 \u062A\u0635\u0646\u064A\u0639";
+      setSection("production", "production");
+      setAction("\u0631\u062C\u0648\u0639", () => {
+        window.location.hash = "#/production";
+      });
+      screen.append(renderMo({ store, refresh: render, openMo }, route.id));
+      return;
+    }
     titleEl.textContent = "\u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0642\u064A\u062F";
     subtitleEl.textContent = "\u0633\u0637\u0631 \u0628\u0633\u0637\u0631";
     setSection("accounting", "journal");
@@ -2835,6 +4058,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       window.location.hash = "#/journal";
     });
     screen.append(renderEntry(ops(), route.id));
+  }
+  function openMo(id) {
+    window.location.hash = `#/production/${id}`;
   }
   function openFormula(id) {
     window.location.hash = `#/formulas/${id}`;
