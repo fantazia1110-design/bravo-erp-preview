@@ -898,6 +898,13 @@ create index if not exists formula_lines_version on formula_lines (version_id);
        on conflict (item_id, warehouse_id) do update set qty = excluded.qty`,
         [input.itemId, warehouse, after.toFixed(6)]
       );
+      const cost = Number(input.unitCost ?? "0");
+      if (input.kind === "in" && Number.isFinite(cost) && cost > 0) {
+        this.db.run("update items set last_purchase_price = ? where id = ?", [
+          cost.toFixed(4),
+          input.itemId
+        ]);
+      }
       return { id, qtyAfter: after.toFixed(6) };
     }
     movements(itemId) {

@@ -1,5 +1,5 @@
 // عامل الخدمة: يخلي الشريحة تفتح بدون نت بعد أول تحميل.
-const CACHE = 'bravo-slice-mxayol23';
+const CACHE = 'bravo-slice-mxayrcuk';
 const ASSETS = [
   './',
   './index.html',
