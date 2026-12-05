@@ -5,5 +5,5 @@
 5:"$Sreact.suspense"
 :HL["/bravo-erp-preview/_next/static/css/e1875c0f32b55318.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/b2c691d5c68d75a6.css","style"]
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"detergents","id":"frm-002","children":["$","$L3",null,{"sectionId":"detergents","editId":"frm-002"}]}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/e1875c0f32b55318.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/b2c691d5c68d75a6.css","precedence":"next"}]],["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"-kJtwNgIPTw2z4__Cs3e-"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"sectionId":"detergents","id":"frm-002","children":["$","$L3",null,{"sectionId":"detergents","editId":"frm-002"}]}],[["$","link","0",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/e1875c0f32b55318.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/bravo-erp-preview/_next/static/css/b2c691d5c68d75a6.css","precedence":"next"}]],["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"XLYIqo51-g-ekVjN2Etdf"}
 6:null
