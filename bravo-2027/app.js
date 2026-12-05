@@ -1461,8 +1461,13 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       lines.forEach((line, index) => {
         const material = materialOf(line.itemId);
         if (!material) return;
-        const pctInput = textInput({ value: line.pct, placeholder: "0", inputmode: "decimal" });
+        const pctInput = textInput({
+          value: line.isUpToHundred ? "" : line.pct,
+          placeholder: line.isUpToHundred ? "\u0627\u0644\u0628\u0627\u0642\u064A" : "0",
+          inputmode: "decimal"
+        });
         pctInput.classList.add("pct-input");
+        if (line.isUpToHundred) pctInput.disabled = true;
         pctInput.addEventListener("input", () => {
           line.pct = pctInput.value;
           updateTotal();
@@ -1586,6 +1591,11 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       } catch (error) {
         return fail2(errorText(error));
       }
+      const sumOthers = lines.filter((line) => !line.isUpToHundred).reduce((sum, line) => sum + (Number(line.pct) || 0), 0);
+      const effectivePct = (line) => {
+        const value = line.isUpToHundred ? 100 - sumOthers : Number(line.pct) || 0;
+        return normalize(value.toFixed(6), 6) ?? "0.000000";
+      };
       try {
         ctx.store.createFormula({
           code,
@@ -1595,7 +1605,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           batch_size_unit_id: "kg",
           lines: lines.map((line) => ({
             item_id: line.itemId,
-            pct_by_weight: normalize(line.pct === "" ? "0" : line.pct, 6) ?? "0.000000",
+            pct_by_weight: effectivePct(line),
             unit_id: materialOf(line.itemId)?.base_unit_id ?? "kg"
           }))
         });
