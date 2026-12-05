@@ -668,7 +668,7 @@ body {
 
 .tab[aria-current='page'] {
   color: var(--sc);
-  background: var(--sc-light);
+  background: transparent;
 }
 
 .tab[aria-current='page'] .tab-dot {
@@ -849,4 +849,219 @@ body {
   color: var(--sc);
   border-color: var(--sc);
   background: var(--sc-light);
+}
+
+/* ===== Motion system ===== */
+:root {
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --m-fast: 120ms;
+  --m-press: 90ms;
+  --m-fade: 180ms;
+  --m-slide: 220ms;
+  --m-exit: 120ms;
+  --m-ripple: 400ms;
+  --m-shimmer: 1200ms;
+  --m-value: 260ms;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 5%), 0 10px 30px -12px rgb(15 23 42 / 18%);
+  --shadow-lift: 0 2px 6px rgb(15 23 42 / 6%), 0 22px 44px -20px rgb(15 23 42 / 30%);
+}
+
+@keyframes screenIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes rowIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes sheetIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheetOut { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes backdropOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-5px); } 40%, 60% { transform: translateX(5px); } }
+@keyframes flashRed { 0% { box-shadow: inset 0 0 0 2px rgb(220 38 38 / 0%); } 35% { box-shadow: inset 0 0 0 2px rgb(220 38 38 / 60%); } 100% { box-shadow: inset 0 0 0 2px rgb(220 38 38 / 0%); } }
+@keyframes rippleOut { from { transform: scale(0); opacity: 0.32; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes shimmerMove { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes checkDraw { to { stroke-dashoffset: 0; } }
+
+.screen > section {
+  animation: screenIn var(--m-slide) var(--ease) both;
+}
+
+.card {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  animation: cardIn var(--m-fade) var(--ease) both;
+}
+
+.screen > section > .card:nth-child(1) { animation-delay: 0ms; }
+.screen > section > .card:nth-child(2) { animation-delay: 35ms; }
+.screen > section > .card:nth-child(3) { animation-delay: 70ms; }
+.screen > section > .card:nth-child(4) { animation-delay: 105ms; }
+.screen > section > .card:nth-child(5) { animation-delay: 140ms; }
+.screen > section > .card:nth-child(n + 6) { animation-delay: 175ms; }
+
+.list .row {
+  animation: rowIn var(--m-fade) var(--ease) both;
+}
+
+.list .row:nth-child(1) { animation-delay: 0ms; }
+.list .row:nth-child(2) { animation-delay: 28ms; }
+.list .row:nth-child(3) { animation-delay: 56ms; }
+.list .row:nth-child(4) { animation-delay: 84ms; }
+.list .row:nth-child(5) { animation-delay: 112ms; }
+.list .row:nth-child(n + 6) { animation-delay: 140ms; }
+
+.btn,
+.tab,
+.subtab,
+.row {
+  transition: transform var(--m-press) var(--ease), background-color var(--m-fast) var(--ease),
+    color var(--m-fast) var(--ease), box-shadow var(--m-fast) var(--ease);
+}
+
+.btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.btn:active,
+.row:active,
+.tab:active,
+.subtab:active {
+  transform: scale(0.98);
+}
+
+.btn:disabled,
+.btn[disabled],
+.btn[aria-disabled='true'] {
+  opacity: 0.45;
+  box-shadow: none;
+  transform: none;
+}
+
+.btn:focus-visible,
+.tab:focus-visible,
+.subtab:focus-visible,
+.row:focus-visible {
+  outline: 2px solid var(--sc);
+  outline-offset: 2px;
+}
+
+.btn-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+  animation: rippleOut var(--m-ripple) var(--ease) forwards;
+}
+
+.topbar {
+  box-shadow: var(--shadow-lift);
+}
+
+.tabbar {
+  position: fixed;
+}
+
+.tab-indicator {
+  position: absolute;
+  top: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  border-radius: 14px;
+  background: var(--sc-light);
+  transition: transform var(--m-slide) var(--ease);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.subtabbar {
+  animation: cardIn var(--m-fade) var(--ease) both;
+}
+
+.subtabbar .subtab[aria-current='page'] {
+  box-shadow: var(--shadow-soft);
+}
+
+.sheet {
+  animation: sheetIn var(--m-slide) var(--ease) both;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-lift);
+}
+
+.sheet-backdrop {
+  animation: backdropIn var(--m-fade) var(--ease) both;
+}
+
+.sheet-backdrop.closing {
+  animation: backdropOut var(--m-exit) var(--ease) both;
+}
+
+.sheet-backdrop.closing .sheet {
+  animation: sheetOut var(--m-exit) var(--ease) both;
+}
+
+.toast {
+  animation: toastIn var(--m-fade) var(--ease) both;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast .check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.toast .check path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: checkDraw 320ms var(--ease) 80ms forwards;
+}
+
+.shake {
+  animation: shake 420ms var(--ease);
+}
+
+.flash-red {
+  animation: flashRed 560ms var(--ease);
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--line, #e2e8f0);
+  opacity: 0.55;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 65%), transparent);
+  animation: shimmerMove var(--m-shimmer) linear infinite;
+}
+
+.num-live {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  .screen > section,
+  .card,
+  .list .row,
+  .subtabbar {
+    animation: none !important;
+  }
 }

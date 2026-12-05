@@ -1989,21 +1989,40 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (!Number.isFinite(n)) return String(value);
     return `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
   }
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  function checkIcon() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "check");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.5");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", "M4 12.5l5 5L20 6.5");
+    svg.append(path);
+    return svg;
+  }
   function toast(message, bad = false) {
     const root = document.getElementById("toast-root");
     if (!root) return;
     root.replaceChildren();
-    const node = h("div", { class: bad ? "toast bad" : "toast" }, message);
+    const node = h("div", { class: bad ? "toast bad" : "toast" });
+    if (!bad) node.append(checkIcon());
+    node.append(h("span", {}, message));
     root.append(node);
-    window.setTimeout(() => node.remove(), bad ? 3800 : 1600);
+    window.setTimeout(() => node.remove(), bad ? 3800 : 1800);
   }
   function openSheet(options) {
     const root = document.getElementById("sheet-root");
     if (!root) throw new Error("sheet root missing");
     const close = () => {
-      backdrop.remove();
-      document.body.style.removeProperty("overflow");
+      if (!backdrop.isConnected || backdrop.classList.contains("closing")) return;
       options.onClose?.();
+      document.body.style.removeProperty("overflow");
+      backdrop.classList.add("closing");
+      window.setTimeout(() => backdrop.remove(), 130);
     };
     const closeButton = h("button", { class: "sheet-close", type: "button", title: "\u0625\u063A\u0644\u0627\u0642" }, "\u2715");
     closeButton.addEventListener("click", close);
@@ -2111,6 +2130,91 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       return String(error.message);
     }
     return String(error);
+  }
+  function reducedMotion() {
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function initRipple() {
+    if (typeof document === "undefined") return;
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        const target = event.target;
+        const button = target?.closest(".btn");
+        if (!button || button.hasAttribute("disabled") || reducedMotion()) return;
+        const rect = button.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const size = Math.max(rect.width, rect.height);
+        const dot = document.createElement("span");
+        dot.className = "btn-ripple";
+        dot.style.width = `${size}px`;
+        dot.style.height = `${size}px`;
+        dot.style.left = `${event.clientX - rect.left - size / 2}px`;
+        dot.style.top = `${event.clientY - rect.top - size / 2}px`;
+        button.append(dot);
+        window.setTimeout(() => dot.remove(), 420);
+      },
+      { passive: true }
+    );
+  }
+  function initRefusalWatch() {
+    if (typeof MutationObserver === "undefined") return;
+    const bounce = (host) => {
+      if (reducedMotion()) return;
+      host.classList.remove("shake", "flash-red");
+      void host.offsetWidth;
+      host.classList.add("shake", "flash-red");
+      window.setTimeout(() => host.classList.remove("shake", "flash-red"), 620);
+    };
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const el = record.target;
+        if (!el || typeof el.closest !== "function") continue;
+        const isError = el.classList.contains("field-error") && !el.hidden && (el.textContent ?? "").trim().length > 0;
+        const isBadToast = el.classList.contains("toast") && el.classList.contains("bad");
+        if (!isError && !isBadToast) continue;
+        const host = el.closest(".sheet") ?? el.closest(".card");
+        if (host) bounce(host);
+      }
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["hidden", "class"]
+    });
+  }
+  var MONEY_SHAPE = /^-?\d{1,3}(,\d{3})*\.\d{2}$/;
+  function animateNumbers(root) {
+    if (reducedMotion() || !root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let current = walker.nextNode();
+    while (current && nodes.length < 60) {
+      const text = (current.nodeValue ?? "").trim();
+      if (MONEY_SHAPE.test(text)) nodes.push(current);
+      current = walker.nextNode();
+    }
+    for (const textNode of nodes) {
+      const target = Number((textNode.nodeValue ?? "").replace(/,/g, ""));
+      if (!Number.isFinite(target) || target === 0) continue;
+      textNode.parentElement?.classList.add("num-live");
+      const started = performance.now();
+      const step = (now) => {
+        const progress = Math.min(1, (now - started) / 260);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const value = target * eased;
+        textNode.nodeValue = value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (progress < 1) requestAnimationFrame(step);
+        else textNode.nodeValue = target.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      };
+      requestAnimationFrame(step);
+    }
+  }
+  if (typeof document !== "undefined") {
+    initRipple();
+    initRefusalWatch();
   }
 
   // src/materials.ts
@@ -5917,6 +6021,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
   ];
   function renderNav(tabName) {
     const group = GROUPS.find((item) => item.sections.some((section) => section.tab === tabName)) ?? GROUPS[0];
+    let indicator = tabbar.querySelector(".tab-indicator");
+    if (!indicator) {
+      indicator = h("span", { class: "tab-indicator", "aria-hidden": "true" });
+      tabbar.append(indicator);
+    }
+    for (const old of Array.from(tabbar.querySelectorAll(".tab"))) old.remove();
     const tabs = GROUPS.map((item) => {
       const link = h(
         "a",
@@ -5927,7 +6037,15 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       if (item.id === group.id) link.setAttribute("aria-current", "page");
       return link;
     });
-    tabbar.replaceChildren(...tabs);
+    for (const tab of tabs) tabbar.insertBefore(tab, indicator);
+    const place = () => {
+      const active = tabbar.querySelector('.tab[aria-current="page"]');
+      if (!active || !indicator) return;
+      indicator.style.width = `${active.offsetWidth}px`;
+      indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+    };
+    place();
+    requestAnimationFrame(place);
     if (group.sections.length > 1) {
       subtabbar.hidden = false;
       const subs = group.sections.map((section) => {
@@ -5957,6 +6075,10 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     return { store, refresh: render, openEntry };
   }
   function render() {
+    renderScreen();
+    if (screen) animateNumbers(screen);
+  }
+  function renderScreen() {
     if (!store) return;
     const route = parseRoute();
     screen.replaceChildren();
