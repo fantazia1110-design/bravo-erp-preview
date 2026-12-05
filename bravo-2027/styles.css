@@ -635,8 +635,8 @@ body {
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
   width: 100%;
   max-width: 520px;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
@@ -784,9 +784,9 @@ body {
   --sc-soft: #a7f3d0;
 }
 .tabbar .tab {
-  font-size: 11px;
-  padding-inline: 4px;
-  gap: 4px;
+  font-size: 10px;
+  padding-inline: 2px;
+  gap: 2px;
 }
 .tabbar .tab span:last-child {
   white-space: nowrap;
