@@ -266,13 +266,25 @@ if(res==='debts'&&m==='GET'){
     var paidAmount=invs.reduce(function(a,i){return a+Number(i.paidAmount||0)},0);
     var remainingDebt=invs.reduce(function(a,i){return a+Number(i.remainingAmount||0)},0);
     var open=invs.filter(function(i){return Number(i.remainingAmount||0)>0});
+    /* نفس قاعدة الـAPI الحقيقي: العميل اللي مفيش عليه متبقي مش بيظهر في المديونيات */
+    if(remainingDebt<=0)return null;
+    /* أقدم فاتورة مفتوحة — زي /api/debts */
+    var oldestInvoice=open.map(function(i){return i.invoiceDate}).filter(Boolean).sort()[0]||'';
+    var oldestDue=open.map(function(i){return i.dueDate}).filter(Boolean).sort()[0]||'';
+    /* آخر دفعة = تاريخ آخر فاتورة اتسدد منها جزء */
+    var lastPayment=invs.filter(function(i){return Number(i.paidAmount||0)>0}).map(function(i){return i.invoiceDate}).filter(Boolean).sort().pop()||undefined;
+    var creditLimit=Number(c.creditLimit||0);
+    var overdue=open.some(function(i){return i.dueDate&&new Date(i.dueDate).getTime()<Date.now()});
+    /* نفس اشتقاق الحالة في /api/debts: critical / warning / normal */
+    var status=creditLimit>0&&remainingDebt>creditLimit?'critical':overdue?'warning':'normal';
     return {id:c.id,customer:c.name.ar,phone:c.phone||'',email:c.email,
       totalDebt:Math.round(totalDebt*100)/100,paidAmount:Math.round(paidAmount*100)/100,remainingDebt:Math.round(remainingDebt*100)/100,
-      balance:Number(c.balance||0),invoicesCount:open.length,creditLimit:Number(c.creditLimit||0),
-      status:remainingDebt>0?'due':'normal',
-      invoices:invs.map(function(i){return {id:i.id,number:i.invoiceNumber,date:i.invoiceDate,total:Number(i.total||0),paid:Number(i.paidAmount||0),remaining:Number(i.remainingAmount||0),status:i.status}})
+      balance:Number(c.balance||0),oldestInvoice:oldestInvoice,oldestDue:oldestDue,invoicesCount:open.length,
+      lastPayment:lastPayment,creditLimit:creditLimit,
+      status:status,
+      invoices:invs.map(function(i){return {id:i.id,number:i.invoiceNumber,date:i.invoiceDate,dueDate:i.dueDate,total:Number(i.total||0),paid:Number(i.paidAmount||0),remaining:Number(i.remainingAmount||0),status:i.status}})
     };
-  }).filter(function(r){return r.invoices.length>0}).sort(function(a,b){return b.remainingDebt-a.remainingDebt});
+  }).filter(function(r){return r&&r.invoices.length>0}).sort(function(a,b){return b.remainingDebt-a.remainingDebt});
   return Promise.resolve(J({success:true,data:drows}));
 }
 if(D[res]&&parts.length<=2){
