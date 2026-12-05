@@ -1,6 +1,6 @@
-:HL["/bravo-erp-preview/_next/static/css/e5f15d634e73b43e.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/74047f9fbd31bfb2.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/b1a0b6fe3c17029d.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/67429280d81f6efb.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/16fe1af8a886bfed.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/5d62a8b1f4d7ad2a.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/2cde0e75a82dd2cb.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/f34b8dfee32e57c7.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/1c5f24bf03d65a52.css","style"]
@@ -20,7 +20,7 @@
 :HL["/bravo-erp-preview/_next/static/css/0f6fe4df21b841cb.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/6fd51d9c543d3f8d.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/09ebcd6f4cbe0375.css","style"]
-:HL["/bravo-erp-preview/_next/static/css/f0f749f7f43b91ba.css","style"]
+:HL["/bravo-erp-preview/_next/static/css/36588ca92b0dcfed.css","style"]
 :HL["/bravo-erp-preview/_next/static/css/536b72822aa4b7d9.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"perfumes","param":null,"prefetchHints":0,"slots":{"children":{"name":"customers","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000164","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"mhNb3GSGGlGgh1ojpJ7Hp"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"perfumes","param":null,"prefetchHints":0,"slots":{"children":{"name":"customers","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000164","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"_1nL0xClC7rRg9jn0GR3m"}
