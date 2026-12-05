@@ -205,6 +205,228 @@
     return formatDecimal(parseDecimal(amount, COST_OUTPUT_SCALE, "amount"), COST_OUTPUT_SCALE);
   }
 
+  // ../../packages/services/src/formulation/scaling.ts
+  var PERCENT_TOLERANCE = "0.0001";
+  function assertPercentTotal(version, tolerancePct = PERCENT_TOLERANCE) {
+    if (version.components.length === 0) {
+      fail("PERCENT_MISSING", "\u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629 \u0645\u0646 \u063A\u064A\u0631 \u0645\u0643\u0648\u0646\u0627\u062A", { formulaId: version.formulaId });
+    }
+    const hundred = parseDecimal("100", QTY_SCALE);
+    const tolerance = parseDecimal(tolerancePct, QTY_SCALE, "tolerancePct");
+    const upTo = version.components.filter((component) => component.isUpToHundred === true);
+    if (upTo.length > 1) {
+      fail("PERCENT_TOTAL_OUT_OF_TOLERANCE", "\u0645\u0633\u0645\u0648\u062D \u0628\u0645\u0643\u0648\u0651\u0646 \u0648\u0627\u062D\u062F \u0628\u0633 \xAB\u062D\u062A\u0649 \u0661\u0660\u0660\u066A\xBB", {
+        items: upTo.map((component) => component.itemId)
+      });
+    }
+    const parts = version.components.filter((component) => component.isUpToHundred !== true).map((component) => parseDecimal(component.pct, QTY_SCALE, `${component.itemId}.pct`));
+    const otherTotal = sumMinor(parts);
+    if (upTo.length === 1) {
+      const remainder = hundred - otherTotal;
+      if (remainder <= BigInt(0)) {
+        fail("PERCENT_TOTAL_OUT_OF_TOLERANCE", "\u0628\u0627\u0642\u064A \u0627\u0644\u0645\u0643\u0648\u0651\u0646 \xAB\u062D\u062A\u0649 \u0661\u0660\u0660\u066A\xBB \u0628\u0642\u0649 \u0635\u0641\u0631 \u0623\u0648 \u0623\u0642\u0644", {
+          otherTotal: formatDecimal(otherTotal, QTY_SCALE)
+        });
+      }
+      const components = version.components.map((component) => ({
+        itemId: component.itemId,
+        pct: component.isUpToHundred === true ? formatDecimal(remainder, QTY_SCALE) : formatDecimal(parseDecimal(component.pct, QTY_SCALE), QTY_SCALE),
+        isUpToHundred: component.isUpToHundred === true
+      }));
+      return { total: formatDecimal(hundred, QTY_SCALE), components };
+    }
+    const difference = otherTotal - hundred;
+    const absolute = difference < BigInt(0) ? -difference : difference;
+    if (absolute > tolerance) {
+      fail(
+        "PERCENT_TOTAL_OUT_OF_TOLERANCE",
+        `\u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u0646\u0633\u0628 ${formatDecimal(otherTotal, QTY_SCALE)} \u0648\u0627\u0644\u0645\u0633\u0645\u0648\u062D 100 \xB1 ${formatDecimal(tolerance, QTY_SCALE)}`,
+        {
+          total: formatDecimal(otherTotal, QTY_SCALE),
+          tolerance: formatDecimal(tolerance, QTY_SCALE)
+        }
+      );
+    }
+    return {
+      total: formatDecimal(otherTotal, QTY_SCALE),
+      components: version.components.map((component) => ({
+        itemId: component.itemId,
+        pct: formatDecimal(parseDecimal(component.pct, QTY_SCALE), QTY_SCALE),
+        isUpToHundred: false
+      }))
+    };
+  }
+  function scaleFormula(version, targetQty, targetUnit, options = {}) {
+    const check = assertPercentTotal(version);
+    const warnings = [];
+    const baseDimension = unitDefinition(version.baseUnit).dimension;
+    const targetDefinition = unitDefinition(targetUnit);
+    const target = parseDecimal(targetQty, QTY_SCALE, "targetQty");
+    if (target <= BigInt(0)) {
+      fail("BATCH_SIZE_INVALID", "\u0643\u0645\u064A\u0629 \u0627\u0644\u062F\u0641\u0639\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", { targetQty });
+    }
+    let targetBase;
+    if (targetDefinition.dimension === baseDimension) {
+      targetBase = toBaseQty(targetQty, targetUnit).base;
+    } else {
+      const density = requireDensity(
+        options.productDensityGPerMl ?? version.productDensityGPerMl ?? null,
+        version.formulaId
+      );
+      const converted = convertQty({
+        qty: targetQty,
+        from: targetUnit,
+        to: version.baseUnit,
+        density: formatDecimal(density, QTY_SCALE),
+        itemId: version.formulaId
+      });
+      targetBase = toBaseQty(converted, version.baseUnit).base;
+    }
+    const hundred = parseDecimal("100", QTY_SCALE);
+    const exactBase = [];
+    for (const effective of check.components) {
+      const component = version.components.find((candidate) => candidate.itemId === effective.itemId);
+      const pct2 = parseDecimal(effective.pct, QTY_SCALE, `${component.itemId}.pct`);
+      const base = divRound(pct2 * targetBase, hundred);
+      exactBase.push({ itemId: component.itemId, base, component, pct: pct2 });
+    }
+    let roundedTotal = BigInt(0);
+    const roundedBase = exactBase.map((line2) => {
+      const rounded = roundTo(line2.base, QTY_SCALE, QTY_OUTPUT_SCALE) * BigInt(10) ** BigInt(QTY_SCALE - QTY_OUTPUT_SCALE);
+      roundedTotal += rounded;
+      return rounded;
+    });
+    const diff = targetBase - roundedTotal;
+    let adjustedIndex = null;
+    if (diff !== BigInt(0) && exactBase.length > 0) {
+      const priority = exactBase.findIndex((line2) => line2.component.isUpToHundred === true);
+      if (priority >= 0) {
+        adjustedIndex = priority;
+      } else {
+        let best = 0;
+        for (let index = 1; index < roundedBase.length; index += 1) {
+          if (roundedBase[index] > roundedBase[best]) best = index;
+        }
+        adjustedIndex = best;
+      }
+      roundedBase[adjustedIndex] = roundedBase[adjustedIndex] + diff;
+    }
+    const components = exactBase.map((line2, index) => {
+      const base = roundedBase[index];
+      const componentUnit = line2.component.unit;
+      const unitDimension = unitDefinition(componentUnit).dimension;
+      let qtyInUnit;
+      if (unitDimension === baseDimension) {
+        qtyInUnit = parseDecimal(fromBaseQty(base, componentUnit), QTY_SCALE, "qty");
+      } else {
+        const density = requireDensity(
+          line2.component.densityGPerMl ?? null,
+          line2.component.itemId
+        );
+        const converted = convertQty({
+          qty: fromBaseQty(base, version.baseUnit),
+          from: version.baseUnit,
+          to: componentUnit,
+          density: formatDecimal(density, QTY_SCALE),
+          itemId: line2.component.itemId
+        });
+        qtyInUnit = parseDecimal(converted, QTY_SCALE, "qty");
+      }
+      return {
+        itemId: line2.itemId,
+        pct: formatDecimal(line2.pct, QTY_SCALE),
+        unit: componentUnit,
+        qty: roundQty(formatDecimal(qtyInUnit, QTY_SCALE)),
+        qtyBase: formatDecimal(base, QTY_SCALE),
+        isUpToHundred: line2.component.isUpToHundred === true
+      };
+    });
+    const yieldPct = parseDecimal(version.yieldPct, QTY_SCALE, "yieldPct");
+    if (yieldPct <= BigInt(0) || yieldPct > hundred) {
+      fail("BATCH_SIZE_INVALID", "\u0646\u0633\u0628\u0629 \u0627\u0644\u0646\u0627\u062A\u062C \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631 \u0648\u062D\u062A\u0649 \u0661\u0660\u0660", { yieldPct: version.yieldPct });
+    }
+    const expectedOutput = divRound(targetBase * yieldPct, hundred);
+    return {
+      formulaId: version.formulaId,
+      versionNo: version.versionNo,
+      targetQty: formatDecimal(target, QTY_SCALE),
+      targetUnit,
+      batchBase: formatDecimal(targetBase, QTY_SCALE),
+      components,
+      roundingRemainder: formatDecimal(diff, QTY_SCALE),
+      adjustedItemId: adjustedIndex === null ? null : components[adjustedIndex].itemId,
+      note: diff === BigInt(0) ? null : `\u0641\u0631\u0642 \u062A\u0642\u0631\u064A\u0628 ${formatDecimal(diff, QTY_SCALE)} \u0645\u0646 \u0627\u0644\u0648\u062D\u062F\u0629 \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629 \u0627\u062A\u062D\u0637 \u0639\u0644\u0649 ${components[adjustedIndex].itemId}`,
+      expectedOutputQty: formatDecimal(expectedOutput, QTY_SCALE),
+      warnings
+    };
+  }
+  function batchCost(version, targetQty, targetUnit, prices, options = {}) {
+    const scaled = scaleFormula(version, targetQty, targetUnit, options);
+    const priceByItem = /* @__PURE__ */ new Map();
+    for (const price of prices) priceByItem.set(price.itemId, price);
+    const warnings = [...scaled.warnings];
+    const lines = [];
+    const costs = [];
+    for (const component of scaled.components) {
+      const price = priceByItem.get(component.itemId);
+      if (!price) {
+        warnings.push(`\u0645\u0641\u064A\u0634 \u0633\u0639\u0631 \u0645\u0633\u062C\u0644 \u0644\u0644\u0635\u0646\u0641 ${component.itemId}`);
+        continue;
+      }
+      const qtyInPriceUnit = price.per === component.unit ? parseDecimal(component.qty, QTY_SCALE, "qty") : parseDecimal(
+        convertQty({
+          qty: component.qty,
+          from: component.unit,
+          to: price.per,
+          density: version.components.find((item) => item.itemId === component.itemId)?.densityGPerMl ?? null,
+          itemId: component.itemId
+        }),
+        QTY_SCALE,
+        "qty"
+      );
+      const unitPrice = parseDecimal(price.price, COST_OUTPUT_SCALE, `${component.itemId}.price`);
+      const cost = mulScaled(unitPrice, COST_OUTPUT_SCALE, qtyInPriceUnit, QTY_SCALE, COST_OUTPUT_SCALE);
+      costs.push(cost);
+      lines.push({
+        itemId: component.itemId,
+        qty: component.qty,
+        unit: component.unit,
+        price: formatDecimal(unitPrice, COST_OUTPUT_SCALE),
+        per: price.per,
+        cost: formatDecimal(cost, COST_OUTPUT_SCALE)
+      });
+    }
+    const total = sumMinor(costs);
+    const totalQtyBase = parseDecimal(scaled.batchBase, QTY_SCALE);
+    const kgBase = parseDecimal("1000", QTY_SCALE);
+    const batchKg = divRound(totalQtyBase * BigInt(10) ** BigInt(QTY_SCALE), kgBase);
+    const costPerKg = batchKg > BigInt(0) ? formatDecimal(
+      divRound(total * BigInt(10) ** BigInt(QTY_SCALE), batchKg),
+      COST_OUTPUT_SCALE
+    ) : null;
+    const density = options.productDensityGPerMl ?? version.productDensityGPerMl ?? null;
+    let costPerLitre = null;
+    if (density === null || density === void 0 || density === "") {
+      warnings.push("\u0627\u0644\u0643\u062B\u0627\u0641\u0629 \u063A\u064A\u0631 \u0645\u0633\u062C\u0644\u0629\u060C \u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0644\u062A\u0631 \u0645\u0634 \u0645\u062D\u0633\u0648\u0628\u0629");
+    } else {
+      const densityMinor = requireDensity(density, version.formulaId);
+      const litres = divRound(totalQtyBase * BigInt(10) ** BigInt(QTY_SCALE), densityMinor * BigInt(1e3));
+      if (litres > BigInt(0)) {
+        costPerLitre = formatDecimal(
+          divRound(total * BigInt(10) ** BigInt(QTY_SCALE), litres),
+          COST_OUTPUT_SCALE
+        );
+      }
+    }
+    return {
+      lines,
+      total: formatDecimal(total, COST_OUTPUT_SCALE),
+      costPerKg,
+      costPerLitre,
+      warnings
+    };
+  }
+
   // src/db.ts
   var DB_NAME = "bravo-slice";
   var STORE = "kv";
@@ -270,7 +492,75 @@ create table if not exists formula_lines (
   sort_order integer not null default 0
 );
 
+create table if not exists warehouses (
+  id text primary key,
+  code text not null unique,
+  name_ar text not null,
+  is_default integer not null default 0
+);
+
+create table if not exists stock_balances (
+  item_id text not null,
+  warehouse_id text not null,
+  qty text not null default '0',
+  primary key (item_id, warehouse_id)
+);
+
+create table if not exists stock_movements (
+  id text primary key,
+  op_id text not null unique,
+  item_id text not null,
+  warehouse_id text not null,
+  kind text not null,
+  qty text not null,
+  unit_cost text,
+  reason text not null,
+  qty_after text not null,
+  created_at text not null
+);
+
+create table if not exists sales_invoices (
+  id text primary key,
+  op_id text not null unique,
+  doc_no text not null,
+  invoice_date text not null,
+  item_id text not null,
+  qty text not null,
+  unit_price text not null,
+  total text not null,
+  cogs text not null,
+  entry_id text not null,
+  created_at text not null
+);
+
+create table if not exists journal_entries (
+  id text primary key,
+  op_id text not null unique,
+  doc_no text,
+  entry_date text not null,
+  description text,
+  source_doc_type text,
+  source_doc_id text,
+  status text not null default 'posted',
+  total_debit text not null,
+  total_credit text not null,
+  created_at text not null
+);
+
+create table if not exists journal_lines (
+  id text primary key,
+  entry_id text not null,
+  account_id text not null,
+  debit text not null default '0',
+  credit text not null default '0',
+  party_id text,
+  cost_center_id text,
+  memo text
+);
+
 create index if not exists items_kind_active on items (item_kind, is_active);
+create index if not exists journal_lines_entry on journal_lines (entry_id);
+create index if not exists stock_movements_item on stock_movements (item_id, created_at);
 create index if not exists formula_lines_version on formula_lines (version_id);
 `;
   function openIdb() {
@@ -324,6 +614,17 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       const bytes = this.db.export();
       this.pending = this.pending.then(() => idbPut(KEY, bytes));
       return this.pending;
+    }
+    /** المخزن الافتراضي، مرة واحدة، من غير أي بيانات تانية. */
+    defaultWarehouseId() {
+      const row = this.one("select id from warehouses where is_default = 1 limit 1");
+      if (row) return row.id;
+      this.db.run("insert or ignore into warehouses (id, code, name_ar, is_default) values (?, ?, ?, 1)", [
+        "wh-main",
+        "WH-1",
+        "\u0627\u0644\u0645\u062E\u0632\u0646 \u0627\u0644\u0631\u0626\u064A\u0633\u064A"
+      ]);
+      return "wh-main";
     }
     seedUnits() {
       const existing = this.all("select code from units");
@@ -473,12 +774,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
          values (?, ?, 1, 'draft', ?, ?, '100.000000', '0.000000', null, ?)`,
           [versionId, formulaId, input.batch_size_qty, input.batch_size_unit_id, now]
         );
-        input.lines.forEach((line, index) => {
+        input.lines.forEach((line2, index) => {
           this.db.run(
             `insert into formula_lines (id, version_id, item_id, pct_by_weight, unit_id,
             is_active_ingredient, sort_order)
            values (?, ?, ?, ?, ?, 0, ?)`,
-            [cryptoId(), versionId, line.item_id, line.pct_by_weight, line.unit_id, index]
+            [cryptoId(), versionId, line2.item_id, line2.pct_by_weight, line2.unit_id, index]
           );
         });
         this.db.run("commit");
@@ -486,6 +787,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         this.db.run("rollback");
         throw error;
       }
+      this.ensureProductForFormula(formulaId);
       return formulaId;
     }
     getFormula(formulaId) {
@@ -507,233 +809,230 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     softDeleteFormula(id) {
       this.db.run("update formulas set deleted_at = ? where id = ?", [(/* @__PURE__ */ new Date()).toISOString(), id]);
     }
+    // ===== المنتج النهائي من التركيبة =====
+    /** كل تركيبة ليها منتج نهائي (صنف kind = finished) عشان يتخزن ويتباع. */
+    ensureProductForFormula(formulaId) {
+      const formula = this.one("select * from formulas where id = ?", [formulaId]);
+      if (!formula) return null;
+      if (formula.product_item_id) return formula.product_item_id;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const itemId = cryptoId();
+      const code = `FG-${formula.code}`;
+      const exists = this.one("select id from items where code = ?", [code]);
+      const finalId = exists?.id ?? itemId;
+      if (!exists) {
+        this.db.run(
+          `insert into items (id, code, name_ar, item_kind, base_unit_id, last_purchase_price, avg_cost,
+          min_qty, density_g_per_ml, track_expiry, shelf_life_days, is_active, deleted_at, created_at, updated_at)
+         values (?, ?, ?, 'finished', 'kg', '0.0000', '0.0000', null, null, 0, null, 1, null, ?, ?)`,
+          [finalId, code, formula.name_ar, now, now]
+        );
+      }
+      this.db.run("update formulas set product_item_id = ? where id = ?", [finalId, formulaId]);
+      return finalId;
+    }
+    listFinishedProducts() {
+      const missing = this.all(
+        "select id from formulas where deleted_at is null and product_item_id is null"
+      );
+      for (const row of missing) this.ensureProductForFormula(row.id);
+      if (missing.length > 0) void this.persist();
+      return this.all(
+        `select * from items where item_kind = 'finished' and deleted_at is null order by created_at desc`
+      );
+    }
+    // ===== المخزون =====
+    balances() {
+      const warehouse = this.defaultWarehouseId();
+      return this.all(
+        `select i.*, coalesce(b.qty, '0') as balance_qty
+       from items i
+       left join stock_balances b on b.item_id = i.id and b.warehouse_id = ?
+       where i.deleted_at is null
+       order by i.created_at desc`,
+        [warehouse]
+      ).map((row) => ({ item: row, qty: String(row.balance_qty) }));
+    }
+    balanceOf(itemId) {
+      const warehouse = this.defaultWarehouseId();
+      const row = this.one(
+        "select qty from stock_balances where item_id = ? and warehouse_id = ?",
+        [itemId, warehouse]
+      );
+      return row?.qty ?? "0.000000";
+    }
+    movementWithOp(opId) {
+      return this.one("select id from stock_movements where op_id = ?", [opId]);
+    }
+    /**
+     * حركة مخزون واحدة: بتتسجل في دفتر الحركات بـ op_id فريد، فلو نفس الحركة
+     * اتحاولت تاني بتترفض بدل ما تتحسب مرتين. الرصيد بيتحدث في نفس اللحظة،
+     * والمنصرف بيتشال من الرصيد المتاح ومش بيسمح برصيد سالب.
+     */
+    applyMovement(input) {
+      const warehouse = this.defaultWarehouseId();
+      if (this.movementWithOp(input.opId)) {
+        throw new DomainFail("DUPLICATE_MOVEMENT", "\u0627\u0644\u062D\u0631\u0643\u0629 \u062F\u064A \u0627\u062A\u0633\u062C\u0644\u062A \u0642\u0628\u0644 \u0643\u062F\u0647 \u0648\u0645\u0628\u062A\u062A\u062D\u0633\u0628\u0634 \u0645\u0631\u062A\u064A\u0646");
+      }
+      const qty2 = Number(input.qty);
+      if (!Number.isFinite(qty2) || qty2 <= 0) {
+        throw new DomainFail("COST_INPUT_INVALID", "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631");
+      }
+      if (input.reason.trim().length < 3) {
+        throw new DomainFail("COST_INPUT_INVALID", "\u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0627\u0644\u062D\u0631\u0643\u0629");
+      }
+      const current = Number(this.balanceOf(input.itemId));
+      if (input.kind === "out" && qty2 > current + 1e-9) {
+        throw new DomainFail("INSUFFICIENT_STOCK", "\u0627\u0644\u0631\u0635\u064A\u062F \u0645\u0634 \u0643\u0627\u0641\u064A \u0644\u0644\u0635\u0631\u0641");
+      }
+      const after = input.kind === "in" ? current + qty2 : current - qty2;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const id = cryptoId();
+      this.db.run(
+        `insert into stock_movements (id, op_id, item_id, warehouse_id, kind, qty, unit_cost, reason, qty_after, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, input.opId, input.itemId, warehouse, input.kind, qty2.toFixed(6), input.unitCost, input.reason.trim(), after.toFixed(6), now]
+      );
+      this.db.run(
+        `insert into stock_balances (item_id, warehouse_id, qty) values (?, ?, ?)
+       on conflict (item_id, warehouse_id) do update set qty = excluded.qty`,
+        [input.itemId, warehouse, after.toFixed(6)]
+      );
+      return { id, qtyAfter: after.toFixed(6) };
+    }
+    movements(itemId) {
+      return this.all(
+        `select m.*, i.name_ar from stock_movements m join items i on i.id = m.item_id
+       ${itemId ? "where m.item_id = ?" : ""}
+       order by m.created_at desc limit 200`,
+        itemId ? [itemId] : []
+      );
+    }
+    // ===== الفواتير والقيود =====
+    nextInvoiceNo() {
+      const row = this.one("select count(*) as n from sales_invoices");
+      return `INV-${String(Number(row?.n ?? 0) + 1).padStart(4, "0")}`;
+    }
+    /** فاتورة بيع: بتخصم المخزون، وبتسجل القيد اللي بناه محرك الحسابات زي ما هو. */
+    createInvoice(input) {
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const entryId = cryptoId();
+      this.db.run("begin");
+      try {
+        this.db.run(
+          `insert into journal_entries (id, op_id, doc_no, entry_date, description, source_doc_type,
+          source_doc_id, status, total_debit, total_credit, created_at)
+         values (?, ?, ?, ?, ?, ?, ?, 'posted', ?, ?, ?)`,
+          [
+            entryId,
+            input.entry.opId,
+            input.entry.docNo,
+            input.entry.entryDate,
+            input.entry.description,
+            input.entry.sourceDocType,
+            input.entry.sourceDocId,
+            input.entry.totalDebit,
+            input.entry.totalCredit,
+            now
+          ]
+        );
+        for (const line2 of input.entry.lines) {
+          this.db.run(
+            `insert into journal_lines (id, entry_id, account_id, debit, credit, party_id, cost_center_id, memo)
+           values (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [cryptoId(), entryId, line2.accountId, line2.debit, line2.credit, line2.partyId, line2.costCenterId, line2.memo]
+          );
+        }
+        this.db.run(
+          `insert into sales_invoices (id, op_id, doc_no, invoice_date, item_id, qty, unit_price, total, cogs, entry_id, created_at)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            input.invoiceId,
+            `invoice:${input.invoiceId}`,
+            input.docNo,
+            input.date,
+            input.itemId,
+            input.qty,
+            input.unitPrice,
+            input.total,
+            input.cogs,
+            entryId,
+            now
+          ]
+        );
+        this.db.run("commit");
+      } catch (error) {
+        this.db.run("rollback");
+        throw error;
+      }
+    }
+    invoices() {
+      return this.all(
+        `select s.*, i.name_ar from sales_invoices s join items i on i.id = s.item_id
+       order by s.created_at desc limit 200`
+      );
+    }
+    entries() {
+      return this.all(
+        `select e.*, (select count(*) from journal_lines l where l.entry_id = e.id) as lines
+       from journal_entries e order by e.created_at desc limit 200`
+      );
+    }
+    /** التركيبة المربوطة بمنتج نهائي، عشان تكلفة الكيلو تتحسب من محرك التكاليف. */
+    formulaForProduct(itemId) {
+      const row = this.one(
+        "select id from formulas where product_item_id = ? and deleted_at is null",
+        [itemId]
+      );
+      return row ? this.getFormula(row.id) : null;
+    }
+    /** تكلفة الكيلو من محرك التحجيم والتكاليف، بأسعار الخامات الحالية. */
+    productCostPerKg(formulaId) {
+      const data = this.getFormula(formulaId);
+      if (!data) throw new Error("\u0645\u0641\u064A\u0634 \u062A\u0631\u0643\u064A\u0628\u0629 \u0644\u0644\u0645\u0646\u062A\u062C \u062F\u0647");
+      const materials = this.listMaterials();
+      const prices = materials.map((material) => ({
+        itemId: material.id,
+        price: material.last_purchase_price,
+        per: material.base_unit_id
+      }));
+      const version = {
+        formulaId: data.formula.id,
+        versionNo: data.version.version_no,
+        status: "draft",
+        baseQty: data.version.batch_size_qty,
+        baseUnit: data.version.batch_size_unit_id,
+        yieldPct: data.version.yield_pct,
+        productDensityGPerMl: null,
+        components: data.lines.map((line2) => ({
+          itemId: line2.item_id,
+          pct: line2.pct_by_weight,
+          unit: line2.unit_id,
+          densityGPerMl: materials.find((m) => m.id === line2.item_id)?.density_g_per_ml ?? null
+        }))
+      };
+      const cost = batchCost(version, version.baseQty, version.baseUnit, prices);
+      if (!cost.costPerKg) throw new Error("\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0643\u064A\u0644\u0648 \u0645\u0634 \u0645\u062D\u0633\u0648\u0628\u0629\u060C \u0631\u0627\u062C\u0639 \u0648\u062D\u062F\u0627\u062A \u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629");
+      return cost.costPerKg;
+    }
+    entryLines(entryId) {
+      return this.all(
+        "select account_id, debit, credit, memo from journal_lines where entry_id = ? order by debit desc, account_id",
+        [entryId]
+      );
+    }
+  };
+  var DomainFail = class extends Error {
+    constructor(code, message) {
+      super(message);
+      this.code = code;
+      this.name = "DomainFail";
+    }
   };
   function cryptoId() {
     const c = globalThis.crypto;
     if (c && typeof c.randomUUID === "function") return c.randomUUID();
     return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  }
-
-  // ../../packages/services/src/formulation/scaling.ts
-  var PERCENT_TOLERANCE = "0.0001";
-  function assertPercentTotal(version, tolerancePct = PERCENT_TOLERANCE) {
-    if (version.components.length === 0) {
-      fail("PERCENT_MISSING", "\u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629 \u0645\u0646 \u063A\u064A\u0631 \u0645\u0643\u0648\u0646\u0627\u062A", { formulaId: version.formulaId });
-    }
-    const hundred = parseDecimal("100", QTY_SCALE);
-    const tolerance = parseDecimal(tolerancePct, QTY_SCALE, "tolerancePct");
-    const upTo = version.components.filter((component) => component.isUpToHundred === true);
-    if (upTo.length > 1) {
-      fail("PERCENT_TOTAL_OUT_OF_TOLERANCE", "\u0645\u0633\u0645\u0648\u062D \u0628\u0645\u0643\u0648\u0651\u0646 \u0648\u0627\u062D\u062F \u0628\u0633 \xAB\u062D\u062A\u0649 \u0661\u0660\u0660\u066A\xBB", {
-        items: upTo.map((component) => component.itemId)
-      });
-    }
-    const parts = version.components.filter((component) => component.isUpToHundred !== true).map((component) => parseDecimal(component.pct, QTY_SCALE, `${component.itemId}.pct`));
-    const otherTotal = sumMinor(parts);
-    if (upTo.length === 1) {
-      const remainder = hundred - otherTotal;
-      if (remainder <= BigInt(0)) {
-        fail("PERCENT_TOTAL_OUT_OF_TOLERANCE", "\u0628\u0627\u0642\u064A \u0627\u0644\u0645\u0643\u0648\u0651\u0646 \xAB\u062D\u062A\u0649 \u0661\u0660\u0660\u066A\xBB \u0628\u0642\u0649 \u0635\u0641\u0631 \u0623\u0648 \u0623\u0642\u0644", {
-          otherTotal: formatDecimal(otherTotal, QTY_SCALE)
-        });
-      }
-      const components = version.components.map((component) => ({
-        itemId: component.itemId,
-        pct: component.isUpToHundred === true ? formatDecimal(remainder, QTY_SCALE) : formatDecimal(parseDecimal(component.pct, QTY_SCALE), QTY_SCALE),
-        isUpToHundred: component.isUpToHundred === true
-      }));
-      return { total: formatDecimal(hundred, QTY_SCALE), components };
-    }
-    const difference = otherTotal - hundred;
-    const absolute = difference < BigInt(0) ? -difference : difference;
-    if (absolute > tolerance) {
-      fail(
-        "PERCENT_TOTAL_OUT_OF_TOLERANCE",
-        `\u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u0646\u0633\u0628 ${formatDecimal(otherTotal, QTY_SCALE)} \u0648\u0627\u0644\u0645\u0633\u0645\u0648\u062D 100 \xB1 ${formatDecimal(tolerance, QTY_SCALE)}`,
-        {
-          total: formatDecimal(otherTotal, QTY_SCALE),
-          tolerance: formatDecimal(tolerance, QTY_SCALE)
-        }
-      );
-    }
-    return {
-      total: formatDecimal(otherTotal, QTY_SCALE),
-      components: version.components.map((component) => ({
-        itemId: component.itemId,
-        pct: formatDecimal(parseDecimal(component.pct, QTY_SCALE), QTY_SCALE),
-        isUpToHundred: false
-      }))
-    };
-  }
-  function scaleFormula(version, targetQty, targetUnit, options = {}) {
-    const check = assertPercentTotal(version);
-    const warnings = [];
-    const baseDimension = unitDefinition(version.baseUnit).dimension;
-    const targetDefinition = unitDefinition(targetUnit);
-    const target = parseDecimal(targetQty, QTY_SCALE, "targetQty");
-    if (target <= BigInt(0)) {
-      fail("BATCH_SIZE_INVALID", "\u0643\u0645\u064A\u0629 \u0627\u0644\u062F\u0641\u0639\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", { targetQty });
-    }
-    let targetBase;
-    if (targetDefinition.dimension === baseDimension) {
-      targetBase = toBaseQty(targetQty, targetUnit).base;
-    } else {
-      const density = requireDensity(
-        options.productDensityGPerMl ?? version.productDensityGPerMl ?? null,
-        version.formulaId
-      );
-      const converted = convertQty({
-        qty: targetQty,
-        from: targetUnit,
-        to: version.baseUnit,
-        density: formatDecimal(density, QTY_SCALE),
-        itemId: version.formulaId
-      });
-      targetBase = toBaseQty(converted, version.baseUnit).base;
-    }
-    const hundred = parseDecimal("100", QTY_SCALE);
-    const exactBase = [];
-    for (const effective of check.components) {
-      const component = version.components.find((candidate) => candidate.itemId === effective.itemId);
-      const pct2 = parseDecimal(effective.pct, QTY_SCALE, `${component.itemId}.pct`);
-      const base = divRound(pct2 * targetBase, hundred);
-      exactBase.push({ itemId: component.itemId, base, component, pct: pct2 });
-    }
-    let roundedTotal = BigInt(0);
-    const roundedBase = exactBase.map((line) => {
-      const rounded = roundTo(line.base, QTY_SCALE, QTY_OUTPUT_SCALE) * BigInt(10) ** BigInt(QTY_SCALE - QTY_OUTPUT_SCALE);
-      roundedTotal += rounded;
-      return rounded;
-    });
-    const diff = targetBase - roundedTotal;
-    let adjustedIndex = null;
-    if (diff !== BigInt(0) && exactBase.length > 0) {
-      const priority = exactBase.findIndex((line) => line.component.isUpToHundred === true);
-      if (priority >= 0) {
-        adjustedIndex = priority;
-      } else {
-        let best = 0;
-        for (let index = 1; index < roundedBase.length; index += 1) {
-          if (roundedBase[index] > roundedBase[best]) best = index;
-        }
-        adjustedIndex = best;
-      }
-      roundedBase[adjustedIndex] = roundedBase[adjustedIndex] + diff;
-    }
-    const components = exactBase.map((line, index) => {
-      const base = roundedBase[index];
-      const componentUnit = line.component.unit;
-      const unitDimension = unitDefinition(componentUnit).dimension;
-      let qtyInUnit;
-      if (unitDimension === baseDimension) {
-        qtyInUnit = parseDecimal(fromBaseQty(base, componentUnit), QTY_SCALE, "qty");
-      } else {
-        const density = requireDensity(
-          line.component.densityGPerMl ?? null,
-          line.component.itemId
-        );
-        const converted = convertQty({
-          qty: fromBaseQty(base, version.baseUnit),
-          from: version.baseUnit,
-          to: componentUnit,
-          density: formatDecimal(density, QTY_SCALE),
-          itemId: line.component.itemId
-        });
-        qtyInUnit = parseDecimal(converted, QTY_SCALE, "qty");
-      }
-      return {
-        itemId: line.itemId,
-        pct: formatDecimal(line.pct, QTY_SCALE),
-        unit: componentUnit,
-        qty: roundQty(formatDecimal(qtyInUnit, QTY_SCALE)),
-        qtyBase: formatDecimal(base, QTY_SCALE),
-        isUpToHundred: line.component.isUpToHundred === true
-      };
-    });
-    const yieldPct = parseDecimal(version.yieldPct, QTY_SCALE, "yieldPct");
-    if (yieldPct <= BigInt(0) || yieldPct > hundred) {
-      fail("BATCH_SIZE_INVALID", "\u0646\u0633\u0628\u0629 \u0627\u0644\u0646\u0627\u062A\u062C \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631 \u0648\u062D\u062A\u0649 \u0661\u0660\u0660", { yieldPct: version.yieldPct });
-    }
-    const expectedOutput = divRound(targetBase * yieldPct, hundred);
-    return {
-      formulaId: version.formulaId,
-      versionNo: version.versionNo,
-      targetQty: formatDecimal(target, QTY_SCALE),
-      targetUnit,
-      batchBase: formatDecimal(targetBase, QTY_SCALE),
-      components,
-      roundingRemainder: formatDecimal(diff, QTY_SCALE),
-      adjustedItemId: adjustedIndex === null ? null : components[adjustedIndex].itemId,
-      note: diff === BigInt(0) ? null : `\u0641\u0631\u0642 \u062A\u0642\u0631\u064A\u0628 ${formatDecimal(diff, QTY_SCALE)} \u0645\u0646 \u0627\u0644\u0648\u062D\u062F\u0629 \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629 \u0627\u062A\u062D\u0637 \u0639\u0644\u0649 ${components[adjustedIndex].itemId}`,
-      expectedOutputQty: formatDecimal(expectedOutput, QTY_SCALE),
-      warnings
-    };
-  }
-  function batchCost(version, targetQty, targetUnit, prices, options = {}) {
-    const scaled = scaleFormula(version, targetQty, targetUnit, options);
-    const priceByItem = /* @__PURE__ */ new Map();
-    for (const price of prices) priceByItem.set(price.itemId, price);
-    const warnings = [...scaled.warnings];
-    const lines = [];
-    const costs = [];
-    for (const component of scaled.components) {
-      const price = priceByItem.get(component.itemId);
-      if (!price) {
-        warnings.push(`\u0645\u0641\u064A\u0634 \u0633\u0639\u0631 \u0645\u0633\u062C\u0644 \u0644\u0644\u0635\u0646\u0641 ${component.itemId}`);
-        continue;
-      }
-      const qtyInPriceUnit = price.per === component.unit ? parseDecimal(component.qty, QTY_SCALE, "qty") : parseDecimal(
-        convertQty({
-          qty: component.qty,
-          from: component.unit,
-          to: price.per,
-          density: version.components.find((item) => item.itemId === component.itemId)?.densityGPerMl ?? null,
-          itemId: component.itemId
-        }),
-        QTY_SCALE,
-        "qty"
-      );
-      const unitPrice = parseDecimal(price.price, COST_OUTPUT_SCALE, `${component.itemId}.price`);
-      const cost = mulScaled(unitPrice, COST_OUTPUT_SCALE, qtyInPriceUnit, QTY_SCALE, COST_OUTPUT_SCALE);
-      costs.push(cost);
-      lines.push({
-        itemId: component.itemId,
-        qty: component.qty,
-        unit: component.unit,
-        price: formatDecimal(unitPrice, COST_OUTPUT_SCALE),
-        per: price.per,
-        cost: formatDecimal(cost, COST_OUTPUT_SCALE)
-      });
-    }
-    const total = sumMinor(costs);
-    const totalQtyBase = parseDecimal(scaled.batchBase, QTY_SCALE);
-    const kgBase = parseDecimal("1000", QTY_SCALE);
-    const batchKg = divRound(totalQtyBase * BigInt(10) ** BigInt(QTY_SCALE), kgBase);
-    const costPerKg = batchKg > BigInt(0) ? formatDecimal(
-      divRound(total * BigInt(10) ** BigInt(QTY_SCALE), batchKg),
-      COST_OUTPUT_SCALE
-    ) : null;
-    const density = options.productDensityGPerMl ?? version.productDensityGPerMl ?? null;
-    let costPerLitre = null;
-    if (density === null || density === void 0 || density === "") {
-      warnings.push("\u0627\u0644\u0643\u062B\u0627\u0641\u0629 \u063A\u064A\u0631 \u0645\u0633\u062C\u0644\u0629\u060C \u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0644\u062A\u0631 \u0645\u0634 \u0645\u062D\u0633\u0648\u0628\u0629");
-    } else {
-      const densityMinor = requireDensity(density, version.formulaId);
-      const litres = divRound(totalQtyBase * BigInt(10) ** BigInt(QTY_SCALE), densityMinor * BigInt(1e3));
-      if (litres > BigInt(0)) {
-        costPerLitre = formatDecimal(
-          divRound(total * BigInt(10) ** BigInt(QTY_SCALE), litres),
-          COST_OUTPUT_SCALE
-        );
-      }
-    }
-    return {
-      lines,
-      total: formatDecimal(total, COST_OUTPUT_SCALE),
-      costPerKg,
-      costPerLitre,
-      warnings
-    };
   }
 
   // ../../packages/services/src/costing/costing.ts
@@ -766,27 +1065,27 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     );
     const piecesAfterLoss = formatDecimal(piecesAfterLossMinor, QTY_SCALE);
     const materialCostsList = [];
-    for (const line of input.materials) {
-      const qtyMinor = parseDecimal(line.qty, QTY_SCALE, `${line.itemId}.qty`);
-      const per = line.per ?? line.unit;
-      const qtyInPriceUnit = per === line.unit ? qtyMinor : parseDecimal(
+    for (const line2 of input.materials) {
+      const qtyMinor = parseDecimal(line2.qty, QTY_SCALE, `${line2.itemId}.qty`);
+      const per = line2.per ?? line2.unit;
+      const qtyInPriceUnit = per === line2.unit ? qtyMinor : parseDecimal(
         convertQty({
-          qty: line.qty,
-          from: line.unit,
+          qty: line2.qty,
+          from: line2.unit,
           to: per,
-          density: line.densityGPerMl ?? null,
-          itemId: line.itemId
+          density: line2.densityGPerMl ?? null,
+          itemId: line2.itemId
         }),
         QTY_SCALE,
         "qty"
       );
-      const unitCost = parseDecimal(line.unitCost, COST_OUTPUT_SCALE, `${line.itemId}.unitCost`);
+      const unitCost = parseDecimal(line2.unitCost, COST_OUTPUT_SCALE, `${line2.itemId}.unitCost`);
       materialCostsList.push(mulScaled(unitCost, COST_OUTPUT_SCALE, qtyInPriceUnit, QTY_SCALE, COST_OUTPUT_SCALE));
     }
     const materialsTotal = sumMinor(materialCostsList);
-    const operatingList = input.operating.map((line) => {
-      const amount = parseDecimal(line.amount, COST_OUTPUT_SCALE, `${line.name}.amount`);
-      if (amount < BigInt(0)) fail("COST_INPUT_INVALID", `\u0642\u064A\u0645\u0629 ${line.name} \u0645\u0627 \u062A\u0643\u0648\u0646\u0634 \u0633\u0627\u0644\u0628\u0629`);
+    const operatingList = input.operating.map((line2) => {
+      const amount = parseDecimal(line2.amount, COST_OUTPUT_SCALE, `${line2.name}.amount`);
+      if (amount < BigInt(0)) fail("COST_INPUT_INVALID", `\u0642\u064A\u0645\u0629 ${line2.name} \u0645\u0627 \u062A\u0643\u0648\u0646\u0634 \u0633\u0627\u0644\u0628\u0629`);
       return amount;
     });
     const operatingTotal = sumMinor(operatingList);
@@ -829,18 +1128,18 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         );
       }
     }
-    const unclassified = input.operating.filter((line) => line.behaviour === null).map((line) => line.name);
+    const unclassified = input.operating.filter((line2) => line2.behaviour === null).map((line2) => line2.name);
     let variableCostPerPiece = null;
     let breakEven = null;
     if (unclassified.length > 0) {
       warnings.push(`\u062A\u0635\u0646\u064A\u0641 \u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0646\u0627\u0642\u0635: ${unclassified.join(", ")}\u060C \u0646\u0642\u0637\u0629 \u0627\u0644\u062A\u0639\u0627\u062F\u0644 \u0645\u0634 \u0645\u062D\u0633\u0648\u0628\u0629`);
     } else {
       const variableOperating = input.operating.reduce(
-        (total, line, index) => line.behaviour === "variable" ? total + operatingList[index] : total,
+        (total, line2, index) => line2.behaviour === "variable" ? total + operatingList[index] : total,
         BigInt(0)
       );
       const fixedBatch = input.operating.reduce(
-        (total, line, index) => line.behaviour === "fixed" ? total + operatingList[index] : total,
+        (total, line2, index) => line2.behaviour === "fixed" ? total + operatingList[index] : total,
         BigInt(0)
       );
       if (fixedBatch > BigInt(0)) {
@@ -894,6 +1193,17 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       breakEven,
       warnings
     };
+  }
+  function costOfSales(qty2, unitCostStored) {
+    const quantity = parseDecimal(qty2, QTY_SCALE, "qty");
+    const unitCost = parseDecimal(unitCostStored, COST_OUTPUT_SCALE, "unitCost");
+    if (quantity <= BigInt(0)) {
+      fail("COST_INPUT_INVALID", "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", { qty: qty2 });
+    }
+    if (unitCost < BigInt(0)) {
+      fail("COST_INPUT_INVALID", "\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0648\u062D\u062F\u0629 \u0645\u0627 \u062A\u0643\u0648\u0646\u0634 \u0633\u0627\u0644\u0628\u0629", { unitCost: unitCostStored });
+    }
+    return formatDecimal(moneyTimesQty(unitCost, quantity), COST_OUTPUT_SCALE);
   }
 
   // src/ui.ts
@@ -1419,7 +1729,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     function renderPicker(term) {
       picker.replaceChildren();
       const available = materials.filter(
-        (material) => !lines.some((line) => line.itemId === material.id) && (term === "" || material.name_ar.includes(term) || material.code.includes(term.toUpperCase()))
+        (material) => !lines.some((line2) => line2.itemId === material.id) && (term === "" || material.name_ar.includes(term) || material.code.includes(term.toUpperCase()))
       );
       if (available.length === 0) {
         picker.append(h("p", { class: "muted" }, lines.length === materials.length ? "\u0643\u0644 \u0627\u0644\u062E\u0627\u0645\u0627\u062A \u0627\u062A\u0636\u0627\u0641\u062A" : "\u0645\u0641\u064A\u0634 \u0646\u062A\u064A\u062C\u0629"));
@@ -1458,33 +1768,33 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       if (lines.length === 0) {
         linesBox.append(h("p", { class: "muted" }, "\u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u062E\u0627\u0645\u0627\u062A \u0645\u0646 \u062A\u062D\u062A\u060C \u0648\u0643\u0644 \u062E\u0627\u0645\u0629 \u0627\u0643\u062A\u0628 \u0646\u0633\u0628\u062A\u0647\u0627 \u0645\u0646 \u0627\u0644\u0648\u0632\u0646."));
       }
-      lines.forEach((line, index) => {
-        const material = materialOf(line.itemId);
+      lines.forEach((line2, index) => {
+        const material = materialOf(line2.itemId);
         if (!material) return;
         const pctInput = textInput({
-          value: line.isUpToHundred ? "" : line.pct,
-          placeholder: line.isUpToHundred ? "\u0627\u0644\u0628\u0627\u0642\u064A" : "0",
+          value: line2.isUpToHundred ? "" : line2.pct,
+          placeholder: line2.isUpToHundred ? "\u0627\u0644\u0628\u0627\u0642\u064A" : "0",
           inputmode: "decimal"
         });
         pctInput.classList.add("pct-input");
-        if (line.isUpToHundred) pctInput.disabled = true;
+        if (line2.isUpToHundred) pctInput.disabled = true;
         pctInput.addEventListener("input", () => {
-          line.pct = pctInput.value;
+          line2.pct = pctInput.value;
           updateTotal();
         });
         const upToButton = h(
           "button",
           {
-            class: line.isUpToHundred ? "comp-mini on" : "comp-mini",
+            class: line2.isUpToHundred ? "comp-mini on" : "comp-mini",
             type: "button",
             title: "\u064A\u0627\u062E\u062F \u0627\u0644\u0628\u0627\u0642\u064A \u0644\u062D\u062F 100%",
-            "aria-pressed": String(line.isUpToHundred)
+            "aria-pressed": String(line2.isUpToHundred)
           },
           "\u066A"
         );
         upToButton.addEventListener("click", () => {
           lines.forEach((other) => other.isUpToHundred = false);
-          line.isUpToHundred = true;
+          line2.isUpToHundred = true;
           renderLines();
         });
         const removeButton = h("button", { class: "comp-del", type: "button", title: "\u0634\u064A\u0644" }, "\xD7");
@@ -1501,7 +1811,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
               "span",
               { class: "comp-name" },
               material.name_ar,
-              h("small", {}, `${unitLabel(material.base_unit_id)}${line.isUpToHundred ? " \u2022 \u064A\u0627\u062E\u062F \u0627\u0644\u0628\u0627\u0642\u064A" : ""}`)
+              h("small", {}, `${unitLabel(material.base_unit_id)}${line2.isUpToHundred ? " \u2022 \u064A\u0627\u062E\u062F \u0627\u0644\u0628\u0627\u0642\u064A" : ""}`)
             ),
             pctInput,
             h("span", { style: "display:flex;gap:4px" }, upToButton, removeButton)
@@ -1511,7 +1821,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       updateTotal();
     }
     function totalOf() {
-      return lines.reduce((sum, line) => line.isUpToHundred ? sum : sum + (Number(line.pct) || 0), 0);
+      return lines.reduce((sum, line2) => line2.isUpToHundred ? sum : sum + (Number(line2.pct) || 0), 0);
     }
     function buildVersion() {
       return {
@@ -1522,18 +1832,18 @@ create index if not exists formula_lines_version on formula_lines (version_id);
         baseUnit: "kg",
         yieldPct: "100",
         productDensityGPerMl: null,
-        components: lines.map((line) => ({
-          itemId: line.itemId,
-          pct: normalize(line.pct === "" ? "0" : line.pct, 6) ?? "0.000000",
-          unit: materialOf(line.itemId)?.base_unit_id ?? "kg",
-          isUpToHundred: line.isUpToHundred,
-          densityGPerMl: materialOf(line.itemId)?.density_g_per_ml ?? null
+        components: lines.map((line2) => ({
+          itemId: line2.itemId,
+          pct: normalize(line2.pct === "" ? "0" : line2.pct, 6) ?? "0.000000",
+          unit: materialOf(line2.itemId)?.base_unit_id ?? "kg",
+          isUpToHundred: line2.isUpToHundred,
+          densityGPerMl: materialOf(line2.itemId)?.density_g_per_ml ?? null
         }))
       };
     }
     function updateTotal() {
       const total = totalOf();
-      const hasUpTo = lines.some((line) => line.isUpToHundred);
+      const hasUpTo = lines.some((line2) => line2.isUpToHundred);
       totalBar.className = "total-bar";
       if (lines.length === 0) {
         totalBar.textContent = "\u0645\u0641\u064A\u0634 \u0645\u0643\u0648\u0646\u0627\u062A \u0644\u0633\u0647";
@@ -1577,12 +1887,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       if (code.length < 1) return fail2("\u0627\u0643\u062A\u0628 \u0643\u0648\u062F \u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629");
       if (ctx.store.codeTakenFormula(code)) return fail2("\u0627\u0644\u0643\u0648\u062F \u062F\u0647 \u0645\u0633\u062A\u062E\u062F\u0645 \u0641\u064A \u062A\u0631\u0643\u064A\u0628\u0629 \u062A\u0627\u0646\u064A\u0629");
       if (lines.length === 0) return fail2("\u0636\u064A\u0641 \u0645\u0643\u0648\u0651\u0646 \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644");
-      for (const line of lines) {
-        if (normalize(line.pct === "" ? "0" : line.pct, 6) === null) {
-          return fail2(`\u0646\u0633\u0628\u0629 ${materialOf(line.itemId)?.name_ar ?? ""} \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645`);
+      for (const line2 of lines) {
+        if (normalize(line2.pct === "" ? "0" : line2.pct, 6) === null) {
+          return fail2(`\u0646\u0633\u0628\u0629 ${materialOf(line2.itemId)?.name_ar ?? ""} \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645`);
         }
-        if (!line.isUpToHundred && (Number(line.pct) || 0) <= 0) {
-          return fail2(`\u0627\u0643\u062A\u0628 \u0646\u0633\u0628\u0629 ${materialOf(line.itemId)?.name_ar ?? ""}`);
+        if (!line2.isUpToHundred && (Number(line2.pct) || 0) <= 0) {
+          return fail2(`\u0627\u0643\u062A\u0628 \u0646\u0633\u0628\u0629 ${materialOf(line2.itemId)?.name_ar ?? ""}`);
         }
       }
       const version = buildVersion();
@@ -1591,9 +1901,9 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       } catch (error) {
         return fail2(errorText(error));
       }
-      const sumOthers = lines.filter((line) => !line.isUpToHundred).reduce((sum, line) => sum + (Number(line.pct) || 0), 0);
-      const effectivePct = (line) => {
-        const value = line.isUpToHundred ? 100 - sumOthers : Number(line.pct) || 0;
+      const sumOthers = lines.filter((line2) => !line2.isUpToHundred).reduce((sum, line2) => sum + (Number(line2.pct) || 0), 0);
+      const effectivePct = (line2) => {
+        const value = line2.isUpToHundred ? 100 - sumOthers : Number(line2.pct) || 0;
         return normalize(value.toFixed(6), 6) ?? "0.000000";
       };
       try {
@@ -1603,10 +1913,10 @@ create index if not exists formula_lines_version on formula_lines (version_id);
           formula_kind: kind.value,
           batch_size_qty: "1000.000000",
           batch_size_unit_id: "kg",
-          lines: lines.map((line) => ({
-            item_id: line.itemId,
-            pct_by_weight: effectivePct(line),
-            unit_id: materialOf(line.itemId)?.base_unit_id ?? "kg"
+          lines: lines.map((line2) => ({
+            item_id: line2.itemId,
+            pct_by_weight: effectivePct(line2),
+            unit_id: materialOf(line2.itemId)?.base_unit_id ?? "kg"
           }))
         });
         await ctx.store.persist();
@@ -1638,11 +1948,11 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       baseUnit: version.batch_size_unit_id,
       yieldPct: version.yield_pct,
       productDensityGPerMl: density,
-      components: lines.map((line) => ({
-        itemId: line.item_id,
-        pct: line.pct_by_weight,
-        unit: line.unit_id,
-        densityGPerMl: materialOf(line.item_id)?.density_g_per_ml ?? null
+      components: lines.map((line2) => ({
+        itemId: line2.item_id,
+        pct: line2.pct_by_weight,
+        unit: line2.unit_id,
+        densityGPerMl: materialOf(line2.item_id)?.density_g_per_ml ?? null
       }))
     });
     const prices = materials.map((material) => ({
@@ -1652,14 +1962,14 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     }));
     const compCard = h("div", { class: "card" }, h("h3", {}, `\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A\u060C \u0625\u0635\u062F\u0627\u0631 ${version.version_no}`));
     const compList = h("div", { class: "kv" });
-    for (const line of lines) {
-      const material = materialOf(line.item_id);
+    for (const line2 of lines) {
+      const material = materialOf(line2.item_id);
       compList.append(
         h(
           "div",
           {},
           h("dt", {}, material?.name_ar ?? "\u062E\u0627\u0645\u0629 \u0645\u062D\u0630\u0648\u0641\u0629"),
-          h("dd", {}, `${pct(line.pct_by_weight)} \xB7 ${unitLabel(line.unit_id)}`)
+          h("dd", {}, `${pct(line2.pct_by_weight)} \xB7 ${unitLabel(line2.unit_id)}`)
         )
       );
     }
@@ -1757,12 +2067,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       if (piece !== null && Number(piece) > 0) {
         try {
           const study = costStudy({
-            materials: cost.lines.map((line) => ({
-              itemId: line.itemId,
-              qty: line.qty,
-              unit: line.unit,
-              unitCost: line.price,
-              per: line.per
+            materials: cost.lines.map((line2) => ({
+              itemId: line2.itemId,
+              qty: line2.qty,
+              unit: line2.unit,
+              unitCost: line2.price,
+              per: line2.per
             })),
             operating: [],
             packaging: { bottlePrice: "0", capPrice: "0", stickerPrice: "0" },
@@ -1851,6 +2161,559 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     return `FRM-${String(store2.listFormulas().length + 1).padStart(3, "0")}`;
   }
 
+  // ../../packages/services/src/accounting/posting.ts
+  function normalizeLines(lines) {
+    if (lines.length === 0) {
+      fail("UNBALANCED_ENTRY", "\u0627\u0644\u0642\u064A\u062F \u0645\u0646 \u063A\u064A\u0631 \u0633\u0637\u0648\u0631");
+    }
+    const out = [];
+    const debits = [];
+    const credits = [];
+    for (const line2 of lines) {
+      const debit = parseDecimal(line2.debit ?? "0", COST_OUTPUT_SCALE, "debit");
+      const credit = parseDecimal(line2.credit ?? "0", COST_OUTPUT_SCALE, "credit");
+      if (debit < BigInt(0) || credit < BigInt(0)) {
+        fail("UNBALANCED_ENTRY", "\u0627\u0644\u0645\u062F\u064A\u0646 \u0648\u0627\u0644\u062F\u0627\u0626\u0646 \u0645\u0627 \u064A\u0643\u0648\u0646\u0648\u0634 \u0633\u0627\u0644\u0628\u064A\u0646", { accountId: line2.accountId });
+      }
+      const debitSide = debit > BigInt(0);
+      const creditSide = credit > BigInt(0);
+      if (debitSide === creditSide) {
+        fail("UNBALANCED_ENTRY", "\u0643\u0644 \u0633\u0637\u0631 \u0625\u0645\u0627 \u0645\u062F\u064A\u0646 \u0623\u0648 \u062F\u0627\u0626\u0646\u060C \u0645\u0634 \u0627\u0644\u0627\u062A\u0646\u064A\u0646 \u0648\u0645\u0634 \u0635\u0641\u0631", {
+          accountId: line2.accountId
+        });
+      }
+      debits.push(debit);
+      credits.push(credit);
+      out.push({
+        accountId: line2.accountId,
+        debit: formatDecimal(debit, COST_OUTPUT_SCALE),
+        credit: formatDecimal(credit, COST_OUTPUT_SCALE),
+        partyId: line2.partyId ?? null,
+        costCenterId: line2.costCenterId ?? null,
+        currency: line2.currency ?? "EGP",
+        fxRate: line2.fxRate ?? "1",
+        memo: line2.memo ?? null
+      });
+    }
+    const totalDebit = sumMinor(debits);
+    const totalCredit = sumMinor(credits);
+    if (totalDebit !== totalCredit) {
+      fail(
+        "UNBALANCED_ENTRY",
+        `\u0627\u0644\u0642\u064A\u062F \u063A\u064A\u0631 \u0645\u062A\u0648\u0627\u0632\u0646: \u0645\u062F\u064A\u0646 ${formatDecimal(totalDebit, COST_OUTPUT_SCALE)} \u0645\u0642\u0627\u0628\u0644 \u062F\u0627\u0626\u0646 ${formatDecimal(totalCredit, COST_OUTPUT_SCALE)}`,
+        {
+          totalDebit: formatDecimal(totalDebit, COST_OUTPUT_SCALE),
+          totalCredit: formatDecimal(totalCredit, COST_OUTPUT_SCALE)
+        }
+      );
+    }
+    return {
+      lines: out,
+      totalDebit: formatDecimal(totalDebit, COST_OUTPUT_SCALE),
+      totalCredit: formatDecimal(totalCredit, COST_OUTPUT_SCALE)
+    };
+  }
+  function buildEntry(input) {
+    const normalized = normalizeLines(input.lines);
+    return {
+      opId: input.opId,
+      docNo: input.docNo ?? null,
+      entryDate: input.entryDate,
+      sourceDocType: input.sourceDocType,
+      sourceDocId: input.sourceDocId,
+      description: input.description,
+      lines: normalized.lines,
+      totalDebit: normalized.totalDebit,
+      totalCredit: normalized.totalCredit
+    };
+  }
+  function rule(rules, docType, key) {
+    const found = rules[docType]?.[key];
+    if (!found) {
+      fail("UNKNOWN_POSTING_RULE", `\u0645\u0641\u064A\u0634 \u0642\u0627\u0639\u062F\u0629 \u062A\u0631\u062D\u064A\u0644 ${docType}.${key}`, { docType, key });
+    }
+    return typeof found === "string" ? { accountId: found } : found;
+  }
+  function line(rules, docType, key, side, extra = {}) {
+    const found = rule(rules, docType, key);
+    if (found.requiresCostCenter === true && !extra.costCenterId) {
+      fail("COST_CENTER_REQUIRED", `\u0627\u0644\u062D\u0633\u0627\u0628 ${found.accountId} \u0628\u064A\u0637\u0644\u0628 \u0645\u0631\u0643\u0632 \u062A\u0643\u0644\u0641\u0629`, {
+        accountId: found.accountId,
+        docType,
+        key
+      });
+    }
+    return {
+      accountId: found.accountId,
+      debit: side.debit,
+      credit: side.credit,
+      partyId: extra.partyId ?? null,
+      costCenterId: extra.costCenterId ?? null,
+      memo: extra.memo ?? null
+    };
+  }
+  function buildSalesInvoiceEntry(invoice, rules) {
+    const revenue = parseDecimal(invoice.revenue, COST_OUTPUT_SCALE, "revenue");
+    const tax = parseDecimal(invoice.taxTotal, COST_OUTPUT_SCALE, "taxTotal");
+    const total = parseDecimal(invoice.total, COST_OUTPUT_SCALE, "total");
+    const cogs = parseDecimal(invoice.cogs, COST_OUTPUT_SCALE, "cogs");
+    if (revenue + tax !== total) {
+      fail("UNBALANCED_ENTRY", "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634 \u0628\u064A\u0633\u0627\u0648\u064A \u0627\u0644\u0625\u064A\u0631\u0627\u062F + \u0627\u0644\u0636\u0631\u064A\u0628\u0629", {
+        revenue: formatDecimal(revenue, COST_OUTPUT_SCALE),
+        tax: formatDecimal(tax, COST_OUTPUT_SCALE),
+        total: formatDecimal(total, COST_OUTPUT_SCALE)
+      });
+    }
+    const lines = [
+      line(rules, "sales_invoice", "customers", { debit: formatDecimal(total, COST_OUTPUT_SCALE) }, {
+        partyId: invoice.partyId,
+        memo: `\u0641\u0627\u062A\u0648\u0631\u0629 ${invoice.docNo ?? invoice.invoiceId}`
+      }),
+      line(rules, "sales_invoice", "sales.revenue", { credit: formatDecimal(revenue, COST_OUTPUT_SCALE) }, {
+        partyId: invoice.partyId,
+        costCenterId: invoice.costCenterId ?? null,
+        memo: "\u0625\u064A\u0631\u0627\u062F \u0645\u0628\u064A\u0639\u0627\u062A"
+      })
+    ];
+    if (tax > BigInt(0)) {
+      lines.push(
+        line(rules, "sales_invoice", "tax.payable", { credit: formatDecimal(tax, COST_OUTPUT_SCALE) }, {
+          memo: "\u0636\u0631\u064A\u0628\u0629 \u0642\u064A\u0645\u0629 \u0645\u0636\u0627\u0641\u0629 \u0645\u0633\u062A\u062D\u0642\u0629"
+        })
+      );
+    }
+    if (cogs > BigInt(0)) {
+      const posted = parseDecimal(roundMoney(formatDecimal(cogs, COST_OUTPUT_SCALE)), COST_OUTPUT_SCALE);
+      const gap = cogs - posted;
+      lines.push(
+        line(rules, "sales_invoice", "cogs", { debit: formatDecimal(posted, COST_OUTPUT_SCALE) }, {
+          costCenterId: invoice.costCenterId ?? null,
+          memo: "\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A"
+        }),
+        line(rules, "sales_invoice", "inventory.finished", { credit: formatDecimal(cogs, COST_OUTPUT_SCALE) }, {
+          memo: "\u062E\u0635\u0645 \u0645\u062E\u0632\u0648\u0646 \u0645\u0646\u062A\u062C \u062A\u0627\u0645"
+        })
+      );
+      if (gap !== BigInt(0)) {
+        lines.push(
+          line(
+            rules,
+            "sales_invoice",
+            "rounding",
+            gap > BigInt(0) ? { debit: formatDecimal(gap, COST_OUTPUT_SCALE) } : { credit: formatDecimal(-gap, COST_OUTPUT_SCALE) },
+            { memo: "\u0641\u0631\u0642 \u062A\u0642\u0631\u064A\u0628 \u0623\u0642\u0644 \u0645\u0646 \u0642\u0631\u0634" }
+          )
+        );
+      }
+    }
+    return buildEntry({
+      opId: `invoice:${invoice.invoiceId}`,
+      docNo: invoice.docNo ?? null,
+      entryDate: invoice.invoiceDate,
+      sourceDocType: "sales_invoice",
+      sourceDocId: invoice.invoiceId,
+      description: "\u0642\u064A\u062F \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0628\u064A\u0639\u0627\u062A",
+      lines
+    });
+  }
+
+  // src/ops.ts
+  var ACCOUNT_NAME = {
+    "1101": "\u0639\u0645\u0644\u0627\u0621",
+    "1301": "\u0645\u062E\u0632\u0648\u0646 \u0645\u0646\u062A\u062C \u062A\u0627\u0645",
+    "4101": "\u0625\u064A\u0631\u0627\u062F\u0627\u062A \u0645\u0628\u064A\u0639\u0627\u062A",
+    "5101": "\u062A\u0643\u0644\u0641\u0629 \u0645\u0628\u064A\u0639\u0627\u062A",
+    "5901": "\u0641\u0631\u0648\u0642 \u062A\u0642\u0631\u064A\u0628"
+  };
+  var RULES = {
+    sales_invoice: {
+      customers: "1101",
+      "sales.revenue": "4101",
+      cogs: "5101",
+      "inventory.finished": "1301",
+      rounding: "5901"
+    }
+  };
+  function newOpId(prefix) {
+    const c = globalThis.crypto;
+    const tail = c && typeof c.randomUUID === "function" ? c.randomUUID() : String(Date.now());
+    return `${prefix}:${tail}`;
+  }
+  function renderStock(ctx) {
+    const balances = ctx.store.balances();
+    const wrapper = h("section", {});
+    const withStock = balances.filter((row) => Number(row.qty) !== 0);
+    wrapper.append(
+      h(
+        "div",
+        { class: "section-head" },
+        h("h2", {}, "\u0627\u0644\u0623\u0631\u0635\u062F\u0629"),
+        h("span", { class: "count-pill" }, `${withStock.length} \u0635\u0646\u0641 \u0644\u0647 \u0631\u0635\u064A\u062F`)
+      )
+    );
+    if (balances.length === 0) {
+      wrapper.append(
+        emptyState({
+          title: "\u0645\u0641\u064A\u0634 \u0623\u0635\u0646\u0627\u0641",
+          message: "\u0623\u0636\u0641 \u0645\u0648\u0627\u062F \u062E\u0627\u0645 \u0623\u0648 \u062A\u0631\u0643\u064A\u0628\u0629 \u0627\u0644\u0623\u0648\u0644\u060C \u0648\u0628\u0639\u062F\u0647\u0627 \u0633\u062C\u0651\u0644 \u062D\u0631\u0643\u0629 \u0648\u0627\u0631\u062F.",
+          actionLabel: "\u0631\u0648\u062D \u0644\u0644\u0645\u0648\u0627\u062F \u0627\u0644\u062E\u0627\u0645",
+          onAction: () => {
+            window.location.hash = "#/materials";
+          }
+        })
+      );
+      return wrapper;
+    }
+    const list = h("ul", { class: "list" });
+    for (const row of balances) {
+      const button = h(
+        "button",
+        { class: "row", type: "button" },
+        h("span", { class: "row-avatar" }, row.item.name_ar.trim().charAt(0)),
+        h(
+          "span",
+          { class: "row-body" },
+          h("span", { class: "row-title" }, row.item.name_ar),
+          h(
+            "span",
+            { class: "row-meta" },
+            h("span", { class: "chip chip-muted" }, row.item.code),
+            h("span", {}, `\u0622\u062E\u0631 \u0633\u0639\u0631 ${money(row.item.last_purchase_price)}`)
+          )
+        ),
+        h("span", { class: "row-end" }, `${qty(row.qty)} ${unitLabel(row.item.base_unit_id)}`, h("small", {}, "\u0627\u0644\u0631\u0635\u064A\u062F"))
+      );
+      button.addEventListener("click", () => openMovementSheet(ctx, row.item));
+      list.append(h("li", {}, button));
+    }
+    wrapper.append(list);
+    const movements = ctx.store.movements().slice(0, 12);
+    if (movements.length > 0) {
+      const card = h("div", { class: "card", style: "margin-top:14px" }, h("h3", {}, "\u0622\u062E\u0631 \u0627\u0644\u062D\u0631\u0643\u0627\u062A"));
+      const kv = h("div", { class: "kv" });
+      for (const movement of movements) {
+        kv.append(
+          h(
+            "div",
+            {},
+            h("dt", {}, `${movement.name_ar} \xB7 ${movement.kind === "in" ? "\u0648\u0627\u0631\u062F" : "\u0645\u0646\u0635\u0631\u0641"} \xB7 ${movement.reason}`),
+            h("dd", {}, `${movement.kind === "in" ? "+" : "-"}${qty(movement.qty)} (${qty(movement.qty_after)})`)
+          )
+        );
+      }
+      card.append(kv);
+      wrapper.append(card);
+    }
+    return wrapper;
+  }
+  function openMovementSheet(ctx, item) {
+    const kind = { value: "in" };
+    const qtyInput = textInput({ placeholder: "100", inputmode: "decimal" });
+    const costInput = textInput({ value: item.last_purchase_price, inputmode: "decimal" });
+    const reasonInput = textInput({ placeholder: "\u0645\u062B\u0627\u0644: \u0634\u0631\u0627\u0621 \u0645\u0646 \u0627\u0644\u0645\u0648\u0631\u062F" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const seg = h("div", { class: "seg", role: "group", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u062D\u0631\u0643\u0629" });
+    for (const option of [
+      { value: "in", label: "\u0648\u0627\u0631\u062F" },
+      { value: "out", label: "\u0645\u0646\u0635\u0631\u0641" }
+    ]) {
+      const button = h("button", { type: "button", "aria-pressed": String(option.value === kind.value) }, option.label);
+      button.addEventListener("click", () => {
+        kind.value = option.value;
+        for (const sibling of Array.from(seg.children)) {
+          sibling.setAttribute("aria-pressed", String(sibling === button));
+        }
+      });
+      seg.append(button);
+    }
+    const saveButton = h("button", { class: "btn btn-block", type: "button" }, "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062D\u0631\u0643\u0629");
+    const form = h(
+      "form",
+      {},
+      h("p", { class: "muted" }, `${item.name_ar} \xB7 \u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u062D\u0627\u0644\u064A ${qty(ctx.store.balanceOf(item.id))} ${unitLabel(item.base_unit_id)}`),
+      h("div", { class: "field" }, h("span", { class: "field-label" }, "\u0646\u0648\u0639 \u0627\u0644\u062D\u0631\u0643\u0629"), seg),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629", input: qtyInput }),
+      field({ label: "\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0648\u062D\u062F\u0629", input: costInput, hint: "\u0628\u062A\u062A\u062D\u0641\u0638 \u0645\u0639 \u0627\u0644\u062D\u0631\u0643\u0629" }),
+      field({ label: "\u0627\u0644\u0633\u0628\u0628", input: reasonInput, hint: "\u0645\u0637\u0644\u0648\u0628\u060C \u0648\u0628\u064A\u062A\u0643\u062A\u0628 \u0641\u064A \u062F\u0641\u062A\u0631 \u0627\u0644\u062D\u0631\u0643\u0627\u062A" }),
+      errorLine
+    );
+    saveButton.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const amount = normalize(qtyInput.value === "" ? "0" : qtyInput.value, 3);
+      if (amount === null || Number(amount) <= 0) {
+        errorLine.textContent = "\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631";
+        errorLine.hidden = false;
+        return;
+      }
+      const cost = normalize(costInput.value === "" ? "0" : costInput.value, 4) ?? "0.0000";
+      try {
+        ctx.store.applyMovement({
+          opId: newOpId("movement"),
+          itemId: item.id,
+          kind: kind.value,
+          qty: amount,
+          unitCost: cost,
+          reason: reasonInput.value
+        });
+        await ctx.store.persist();
+      } catch (error) {
+        errorLine.textContent = errorText(error);
+        errorLine.hidden = false;
+        return;
+      }
+      sheet.close();
+      ctx.refresh();
+      toast(kind.value === "in" ? "\u0627\u0644\u0648\u0627\u0631\u062F \u0627\u062A\u0633\u062C\u0644" : "\u0627\u0644\u0645\u0646\u0635\u0631\u0641 \u0627\u062A\u0633\u062C\u0644");
+    });
+    const sheet = openSheet({ title: "\u062D\u0631\u0643\u0629 \u0645\u062E\u0632\u0648\u0646", body: form, footer: h("div", {}, saveButton) });
+  }
+  function renderInvoices(ctx) {
+    const invoices = ctx.store.invoices();
+    const products = ctx.store.listFinishedProducts();
+    const wrapper = h("section", {});
+    wrapper.append(
+      h(
+        "div",
+        { class: "section-head" },
+        h("h2", {}, "\u0641\u0648\u0627\u062A\u064A\u0631 \u0627\u0644\u0628\u064A\u0639"),
+        h("span", { class: "count-pill" }, `${invoices.length} \u0641\u0627\u062A\u0648\u0631\u0629`)
+      )
+    );
+    if (products.length === 0) {
+      wrapper.append(
+        emptyState({
+          title: "\u0645\u0641\u064A\u0634 \u0645\u0646\u062A\u062C \u0646\u0647\u0627\u0626\u064A",
+          message: "\u0627\u0644\u0645\u0646\u062A\u062C \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0628\u064A\u0637\u0644\u0639 \u0645\u0646 \u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0629. \u0627\u0639\u0645\u0644 \u062A\u0631\u0643\u064A\u0628\u0629 \u0627\u0644\u0623\u0648\u0644\u060C \u0648\u0628\u0639\u062F\u0647\u0627 \u0627\u0639\u0645\u0644\u0647 \u0648\u0627\u0631\u062F \u0645\u062E\u0632\u0646 \u0648\u062A\u0628\u064A\u0639\u0647.",
+          actionLabel: "\u0631\u0648\u062D \u0644\u0644\u062A\u0631\u0643\u064A\u0628\u0627\u062A",
+          onAction: () => {
+            window.location.hash = "#/formulas";
+          }
+        })
+      );
+      return wrapper;
+    }
+    if (invoices.length === 0) {
+      wrapper.append(
+        emptyState({
+          title: "\u0645\u0641\u064A\u0634 \u0641\u0648\u0627\u062A\u064A\u0631",
+          message: "\u0623\u0648\u0644 \u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u062A\u062E\u0635\u0645 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0648\u062A\u0637\u0644\u0639 \u0642\u064A\u062F \u0645\u062A\u0648\u0627\u0632\u0646 \u062A\u0634\u0648\u0641\u0647 \u0641\u064A \u0634\u0627\u0634\u0629 \u0627\u0644\u0642\u064A\u0648\u062F.",
+          actionLabel: "\u0641\u0627\u062A\u0648\u0631\u0629 \u062C\u062F\u064A\u062F\u0629",
+          onAction: () => openInvoiceSheet(ctx, products)
+        })
+      );
+      return wrapper;
+    }
+    const list = h("ul", { class: "list" });
+    for (const invoice of invoices) {
+      const button = h(
+        "button",
+        { class: "row", type: "button" },
+        h("span", { class: "row-avatar" }, invoice.name_ar.trim().charAt(0)),
+        h(
+          "span",
+          { class: "row-body" },
+          h("span", { class: "row-title" }, `${invoice.doc_no} \xB7 ${invoice.name_ar}`),
+          h(
+            "span",
+            { class: "row-meta" },
+            h("span", { class: "chip chip-muted" }, `${qty(invoice.qty)} \u0643\u062C\u0645`),
+            h("span", {}, `\u062A\u0643\u0644\u0641\u0629 ${money(invoice.cogs)}`)
+          )
+        ),
+        h("span", { class: "row-end" }, money(invoice.total), h("small", {}, "\u062C\u0646\u064A\u0647"))
+      );
+      button.addEventListener("click", () => ctx.openEntry(invoice.entry_id));
+      list.append(h("li", {}, button));
+    }
+    wrapper.append(list);
+    return wrapper;
+  }
+  function openInvoiceSheet(ctx, products) {
+    const productSelect = select({
+      value: products[0].id,
+      items: products.map((product) => ({
+        value: product.id,
+        label: `${product.name_ar} (${qty(ctx.store.balanceOf(product.id))} \u0643\u062C\u0645)`
+      }))
+    });
+    const qtyInput = textInput({ placeholder: "10", inputmode: "decimal" });
+    const priceInput = textInput({ placeholder: "25.00", inputmode: "decimal" });
+    const errorLine = h("p", { class: "field-error" });
+    errorLine.hidden = true;
+    const saveButton = h("button", { class: "btn btn-block", type: "button" }, "\u062D\u0641\u0638 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0648\u0627\u0644\u0642\u064A\u062F");
+    const form = h(
+      "form",
+      {},
+      field({ label: "\u0627\u0644\u0645\u0646\u062A\u062C", input: productSelect }),
+      field({ label: "\u0627\u0644\u0643\u0645\u064A\u0629 (\u0643\u062C\u0645)", input: qtyInput }),
+      field({ label: "\u0633\u0639\u0631 \u0627\u0644\u0643\u064A\u0644\u0648", input: priceInput }),
+      h("p", { class: "muted" }, "\u0627\u0644\u062D\u0641\u0638 \u0628\u064A\u062E\u0635\u0645 \u0645\u0646 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0648\u064A\u0633\u062C\u0644 \u0642\u064A\u062F \u0645\u062A\u0648\u0627\u0632\u0646 \u0641\u064A \u0646\u0641\u0633 \u0627\u0644\u0644\u062D\u0638\u0629."),
+      errorLine
+    );
+    saveButton.addEventListener("click", async () => {
+      errorLine.hidden = true;
+      const fail2 = (message) => {
+        errorLine.textContent = message;
+        errorLine.hidden = false;
+      };
+      const amount = normalize(qtyInput.value === "" ? "0" : qtyInput.value, 3);
+      if (amount === null || Number(amount) <= 0) return fail2("\u0627\u0644\u0643\u0645\u064A\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631");
+      const price = normalize(priceInput.value === "" ? "0" : priceInput.value, 4);
+      if (price === null || Number(price) <= 0) return fail2("\u0627\u0644\u0633\u0639\u0631 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631");
+      const itemId = productSelect.value;
+      let unitCost;
+      try {
+        const formula = ctx.store.formulaForProduct(itemId);
+        if (!formula) return fail2("\u0645\u0641\u064A\u0634 \u062A\u0631\u0643\u064A\u0628\u0629 \u0645\u0631\u0628\u0648\u0637\u0629 \u0628\u0627\u0644\u0645\u0646\u062A\u062C \u062F\u0647");
+        unitCost = ctx.store.productCostPerKg(formula.formula.id);
+      } catch (error) {
+        return fail2(errorText(error));
+      }
+      const total = (Number(amount) * Number(price)).toFixed(4);
+      const cogs = costOfSales(amount, unitCost);
+      const invoiceId = newOpId("invoice");
+      const docNo = ctx.store.nextInvoiceNo();
+      const date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      let entry;
+      try {
+        entry = buildSalesInvoiceEntry(
+          {
+            invoiceId,
+            docNo,
+            invoiceDate: date,
+            revenue: total,
+            taxTotal: "0",
+            total,
+            cogs,
+            partyId: "CASH",
+            costCenterId: null
+          },
+          RULES
+        );
+      } catch (error) {
+        return fail2(errorText(error));
+      }
+      try {
+        ctx.store.applyMovement({
+          opId: `invoice-out:${invoiceId}`,
+          itemId,
+          kind: "out",
+          qty: amount,
+          unitCost,
+          reason: `\u0628\u064A\u0639 \u0641\u0627\u062A\u0648\u0631\u0629 ${docNo}`
+        });
+        ctx.store.createInvoice({ invoiceId, docNo, date, itemId, qty: amount, unitPrice: price, total, cogs, entry });
+        await ctx.store.persist();
+      } catch (error) {
+        return fail2(errorText(error));
+      }
+      sheet.close();
+      ctx.refresh();
+      toast("\u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0648\u0627\u0644\u0642\u064A\u062F \u0627\u062A\u0633\u062C\u0644\u0648\u0627");
+    });
+    const sheet = openSheet({ title: "\u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u064A\u0639", body: form, footer: h("div", {}, saveButton) });
+  }
+  function renderJournal(ctx) {
+    const entries = ctx.store.entries();
+    const wrapper = h("section", {});
+    wrapper.append(
+      h(
+        "div",
+        { class: "section-head" },
+        h("h2", {}, "\u0627\u0644\u0642\u064A\u0648\u062F"),
+        h("span", { class: "count-pill" }, `${entries.length} \u0642\u064A\u062F`)
+      )
+    );
+    if (entries.length === 0) {
+      wrapper.append(
+        emptyState({
+          title: "\u0645\u0641\u064A\u0634 \u0642\u064A\u0648\u062F",
+          message: "\u0643\u0644 \u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u064A\u0639 \u0628\u062A\u0637\u0644\u0639 \u0642\u064A\u062F \u0645\u062A\u0648\u0627\u0632\u0646\u060C \u0648\u0647\u064A\u0638\u0647\u0631 \u0647\u0646\u0627 \u0628\u0633\u0637\u0648\u0631\u0647.",
+          actionLabel: "\u0631\u0648\u062D \u0644\u0644\u0641\u0648\u0627\u062A\u064A\u0631",
+          onAction: () => {
+            window.location.hash = "#/invoices";
+          }
+        })
+      );
+      return wrapper;
+    }
+    const list = h("ul", { class: "list" });
+    for (const entry of entries) {
+      const balanced = Number(entry.total_debit) === Number(entry.total_credit);
+      const button = h(
+        "button",
+        { class: "row", type: "button" },
+        h("span", { class: "row-avatar" }, "\u0642"),
+        h(
+          "span",
+          { class: "row-body" },
+          h("span", { class: "row-title" }, `${entry.doc_no ?? ""} ${entry.description ?? ""}`.trim()),
+          h(
+            "span",
+            { class: "row-meta" },
+            h("span", { class: "chip chip-muted" }, entry.entry_date),
+            h("span", { class: "chip" }, balanced ? "\u0645\u062A\u0648\u0627\u0632\u0646" : "\u063A\u064A\u0631 \u0645\u062A\u0648\u0627\u0632\u0646"),
+            h("span", {}, `${entry.lines} \u0633\u0637\u0631`)
+          )
+        ),
+        h("span", { class: "row-end" }, money(entry.total_debit), h("small", {}, "\u0645\u062F\u064A\u0646"))
+      );
+      button.addEventListener("click", () => ctx.openEntry(entry.id));
+      list.append(h("li", {}, button));
+    }
+    wrapper.append(list);
+    return wrapper;
+  }
+  function renderEntry(ctx, entryId) {
+    const entry = ctx.store.entries().find((row) => row.id === entryId);
+    if (!entry) {
+      window.location.hash = "#/journal";
+      return h("div", {});
+    }
+    const lines = ctx.store.entryLines(entryId);
+    const debit = lines.reduce((sum, line2) => sum + Number(line2.debit), 0);
+    const credit = lines.reduce((sum, line2) => sum + Number(line2.credit), 0);
+    const card = h("div", { class: "card" }, h("h3", {}, "\u0633\u0637\u0648\u0631 \u0627\u0644\u0642\u064A\u062F"));
+    const table = h("div", { class: "kv" });
+    for (const line2 of lines) {
+      const amount = Number(line2.debit) > 0 ? line2.debit : line2.credit;
+      const side = Number(line2.debit) > 0 ? "\u0645\u062F\u064A\u0646" : "\u062F\u0627\u0626\u0646";
+      table.append(
+        h("div", {}, h("dt", {}, `${ACCOUNT_NAME[line2.account_id] ?? line2.account_id} \xB7 ${side}`), h("dd", {}, money(amount)))
+      );
+    }
+    table.append(
+      h("div", { style: "border-top:1px solid #e2e8f0;padding-top:8px" }, h("dt", {}, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0645\u062F\u064A\u0646"), h("dd", {}, money(debit))),
+      h("div", {}, h("dt", {}, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062F\u0627\u0626\u0646"), h("dd", {}, money(credit)))
+    );
+    card.append(table);
+    const balance = h(
+      "div",
+      { class: debit === credit ? "total-bar good" : "total-bar bad", style: "margin-top:12px" },
+      h("span", {}, debit === credit ? "\u0627\u0644\u0642\u064A\u062F \u0645\u062A\u0648\u0627\u0632\u0646" : "\u0627\u0644\u0642\u064A\u062F \u0645\u0634 \u0645\u062A\u0648\u0627\u0632\u0646"),
+      h("span", {}, `${money(debit)} = ${money(credit)}`)
+    );
+    return h(
+      "section",
+      {},
+      h(
+        "div",
+        { class: "card" },
+        h("h3", {}, "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0642\u064A\u062F"),
+        h(
+          "div",
+          { class: "kv" },
+          h("div", {}, h("dt", {}, "\u0631\u0642\u0645 \u0627\u0644\u0645\u0633\u062A\u0646\u062F"), h("dd", {}, entry.doc_no ?? "-")),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u062A\u0627\u0631\u064A\u062E"), h("dd", {}, entry.entry_date)),
+          h("div", {}, h("dt", {}, "\u0627\u0644\u0648\u0635\u0641"), h("dd", {}, entry.description ?? "-"))
+        )
+      ),
+      card,
+      balance
+    );
+  }
+
   // src/main.ts
   var screen = document.getElementById("screen");
   var titleEl = document.getElementById("screen-title");
@@ -1867,13 +2730,16 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     const parts = hash.split("/").filter(Boolean);
     if (parts[0] === "formulas" && parts[1]) return { name: "formula", id: parts[1] };
     if (parts[0] === "formulas") return { name: "formulas" };
+    if (parts[0] === "stock") return { name: "stock" };
+    if (parts[0] === "invoices") return { name: "invoices" };
+    if (parts[0] === "journal" && parts[1]) return { name: "entry", id: parts[1] };
+    if (parts[0] === "journal") return { name: "journal" };
     return { name: "materials" };
   }
-  function setSection(section) {
+  function setSection(section, tabName) {
     app.dataset.section = section;
     for (const tab of Array.from(tabbar.querySelectorAll(".tab"))) {
-      const isCurrent = section === "raw-materials" && tab.dataset.tab === "materials" || section === "formulas" && tab.dataset.tab === "formulas";
-      if (isCurrent) tab.setAttribute("aria-current", "page");
+      if (tab.dataset.tab === tabName) tab.setAttribute("aria-current", "page");
       else tab.removeAttribute("aria-current");
     }
   }
@@ -1882,6 +2748,12 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     actionEl.textContent = label ?? "";
     actionEl.onclick = onClick ?? null;
   }
+  function openEntry(id) {
+    window.location.hash = `#/journal/${id}`;
+  }
+  function ops() {
+    return { store, refresh: render, openEntry };
+  }
   function render() {
     if (!store) return;
     const route = parseRoute();
@@ -1889,7 +2761,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (route.name === "materials") {
       titleEl.textContent = "\u0627\u0644\u0645\u0648\u0627\u062F \u0627\u0644\u062E\u0627\u0645";
       subtitleEl.textContent = "\u0627\u0644\u0623\u0635\u0646\u0627\u0641 \u0627\u0644\u0644\u064A \u0628\u062A\u0634\u062A\u0631\u064A\u0647\u0627 \u0648\u062A\u0648\u0632\u0646\u0647\u0627";
-      setSection("raw-materials");
+      setSection("raw-materials", "materials");
       setAction("+ \u062E\u0627\u0645\u0629", () => openMaterialSheet({ store, refresh: render }));
       screen.append(renderMaterials({ store, refresh: render }));
       return;
@@ -1897,25 +2769,65 @@ create index if not exists formula_lines_version on formula_lines (version_id);
     if (route.name === "formulas") {
       titleEl.textContent = "\u0627\u0644\u062A\u0631\u0643\u064A\u0628\u0627\u062A";
       subtitleEl.textContent = "\u0627\u0644\u0646\u0633\u0628\u060C \u0627\u0644\u062A\u062D\u062C\u064A\u0645\u060C \u0648\u0627\u0644\u062A\u0643\u0644\u0641\u0629";
-      setSection("formulas");
+      setSection("formulas", "formulas");
       setAction("+ \u062A\u0631\u0643\u064A\u0628\u0629", () => openFormulaSheet({ store, refresh: render, openFormula }));
-      screen.append(
-        renderFormulas({ store, refresh: render, openFormula })
+      screen.append(renderFormulas({ store, refresh: render, openFormula }));
+      return;
+    }
+    if (route.name === "formula") {
+      const data = store.getFormula(route.id);
+      if (!data) {
+        window.location.hash = "#/formulas";
+        return;
+      }
+      titleEl.textContent = data.formula.name_ar;
+      subtitleEl.textContent = `\u0625\u0635\u062F\u0627\u0631 ${data.version.version_no} \xB7 ${KIND_LABEL2[data.formula.formula_kind]}`;
+      setSection("formulas", "formulas");
+      setAction("\u0631\u062C\u0648\u0639", () => {
+        window.location.hash = "#/formulas";
+      });
+      screen.append(renderFormulaDetail({ store, refresh: render, openFormula }, data));
+      return;
+    }
+    if (route.name === "stock") {
+      titleEl.textContent = "\u0627\u0644\u0645\u062E\u0632\u0646";
+      subtitleEl.textContent = "\u0631\u0635\u064A\u062F \u0643\u0644 \u0635\u0646\u0641 \u0648\u062D\u0631\u0643\u0627\u062A\u0647";
+      setSection("inventory", "stock");
+      store.listFinishedProducts();
+      const balances = store.balances();
+      setAction(
+        balances.length > 0 ? "+ \u062D\u0631\u0643\u0629" : null,
+        balances.length > 0 ? () => openMovementSheet(ops(), balances[0].item) : void 0
       );
+      screen.append(renderStock(ops()));
       return;
     }
-    const data = store.getFormula(route.id);
-    if (!data) {
-      window.location.hash = "#/formulas";
+    if (route.name === "invoices") {
+      titleEl.textContent = "\u0641\u0648\u0627\u062A\u064A\u0631 \u0627\u0644\u0628\u064A\u0639";
+      subtitleEl.textContent = "\u062E\u0635\u0645 \u0645\u062E\u0632\u0648\u0646 \u0648\u0642\u064A\u062F \u0645\u062A\u0648\u0627\u0632\u0646";
+      setSection("invoices", "invoices");
+      const products = store.listFinishedProducts();
+      setAction(products.length > 0 ? "+ \u0641\u0627\u062A\u0648\u0631\u0629" : null, products.length > 0 ? () => openInvoiceSheet(ops(), products) : void 0);
+      screen.append(renderInvoices(ops()));
       return;
     }
-    titleEl.textContent = data.formula.name_ar;
-    subtitleEl.textContent = `\u0625\u0635\u062F\u0627\u0631 ${data.version.version_no} \xB7 ${KIND_LABEL2[data.formula.formula_kind]}`;
-    setSection("formulas");
+    if (route.name === "journal") {
+      titleEl.textContent = "\u0627\u0644\u0642\u064A\u0648\u062F";
+      subtitleEl.textContent = "\u0643\u0644 \u0642\u064A\u062F \u0628\u0633\u0637\u0648\u0631\u0647 \u0648\u0645\u062F\u064A\u0646\u0647 \u0648\u062F\u0627\u0626\u0646\u0647";
+      setSection("accounting", "journal");
+      setAction("\u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631", () => {
+        window.location.hash = "#/invoices";
+      });
+      screen.append(renderJournal(ops()));
+      return;
+    }
+    titleEl.textContent = "\u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0642\u064A\u062F";
+    subtitleEl.textContent = "\u0633\u0637\u0631 \u0628\u0633\u0637\u0631";
+    setSection("accounting", "journal");
     setAction("\u0631\u062C\u0648\u0639", () => {
-      window.location.hash = "#/formulas";
+      window.location.hash = "#/journal";
     });
-    screen.append(renderFormulaDetail({ store, refresh: render, openFormula }, data));
+    screen.append(renderEntry(ops(), route.id));
   }
   function openFormula(id) {
     window.location.hash = `#/formulas/${id}`;
@@ -1934,6 +2846,7 @@ create index if not exists formula_lines_version on formula_lines (version_id);
       );
       return;
     }
+    store.listFinishedProducts();
     if (!window.location.hash) window.location.hash = "#/materials";
     render();
     window.addEventListener("hashchange", render);

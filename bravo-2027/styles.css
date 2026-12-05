@@ -766,3 +766,28 @@ body {
   color: var(--sc);
   box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
 }
+
+/* الأقسام الجديدة: نفس نظام ألوان برافو (مخزون أحمر، فواتير برتقالي، حسابات أخضر) */
+.app[data-section='inventory'] {
+  --sc: #dc2626;
+  --sc-light: #fef2f2;
+  --sc-soft: #fecaca;
+}
+.app[data-section='invoices'] {
+  --sc: #c2410c;
+  --sc-light: #fff7ed;
+  --sc-soft: #fed7aa;
+}
+.app[data-section='accounting'] {
+  --sc: #059669;
+  --sc-light: #ecfdf5;
+  --sc-soft: #a7f3d0;
+}
+.tabbar .tab {
+  font-size: 11px;
+  padding-inline: 4px;
+  gap: 4px;
+}
+.tabbar .tab span:last-child {
+  white-space: nowrap;
+}
