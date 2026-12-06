@@ -1,5 +1,5 @@
 :HL["/bravo-erp-preview/cc-1/_next/static/css/b7842b3185d60d83.css","style"]
-:HL["/bravo-erp-preview/cc-1/_next/static/css/8f858e4e84d1dce9.css","style"]
+:HL["/bravo-erp-preview/cc-1/_next/static/css/ea8fe11eaa33ff5e.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/870f6e5de83c9bad.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/470da29205a0048d.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/a488919321e0ba70.css","style"]
@@ -13,8 +13,8 @@
 :HL["/bravo-erp-preview/cc-1/_next/static/css/0720760d0631a65d.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/b59bf6b3257610c8.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/58ddb84281cad722.css","style"]
-:HL["/bravo-erp-preview/cc-1/_next/static/css/7a5295db95290914.css","style"]
-:HL["/bravo-erp-preview/cc-1/_next/static/css/f3aa6c1299d1897f.css","style"]
+:HL["/bravo-erp-preview/cc-1/_next/static/css/efaf5f02951eb2c7.css","style"]
+:HL["/bravo-erp-preview/cc-1/_next/static/css/8936089cb8bea10e.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/5cf5047ed400ae59.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/7f10a5f5d3987d84.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/ce6c8fe544d06dbf.css","style"]
@@ -22,4 +22,4 @@
 :HL["/bravo-erp-preview/cc-1/_next/static/css/ea4155db7b1ff69d.css","style"]
 :HL["/bravo-erp-preview/cc-1/_next/static/css/9d13d3f315cce49c.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"raw-materials","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000116","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"fIomCLjrv4_SFaxgLfSr1"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"cosmetics","param":null,"prefetchHints":0,"slots":{"children":{"name":"raw-materials","param":null,"prefetchHints":0,"slots":{"children":{"name":"id","param":{"type":"d","key":"00000000-0000-4000-8000-000000000116","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}},"staleTime":300,"buildId":"YEDuhpqfxoB0IbsOxBKi-"}
